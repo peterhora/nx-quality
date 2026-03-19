@@ -43,7 +43,9 @@ code_quality/
     └── index.html       ← dashboard (copy of dashboard/index.html)
 ```
 
-## Setup
+## Pre-requirements
+
+### This tool (`nx-quality`)
 
 ```bash
 cd code_quality/nx-quality
@@ -51,6 +53,28 @@ npm install
 ```
 
 Node 22 required. All dependencies are dev-only (tsx, vitest, eslint, jscpd).
+
+### The monorepo (`fidoo-fx-fe`)
+
+| Metric | Needs monorepo `npm install`? | Why |
+|--------|------------------------------|-----|
+| Complexity, Unit size, Imports | **No** | Read source files directly; ESLint runs from nx-quality's own `node_modules` |
+| Duplication | **No** | `jscpd` is in nx-quality's `node_modules`; scans source files directly |
+| **Coupling (instability)** | **Yes** | Runs `npx nx graph` inside the monorepo — requires `nx` in monorepo's `node_modules/.bin/` |
+
+If the monorepo `npm install` hasn't been run, the tool will still complete but coupling/instability will be 0 for all packages and you'll see:
+
+```
+⚠️  nx graph failed — coupling metrics will be empty: …
+```
+
+To get instability data, run `npm install` in `fidoo-fx-fe` first:
+
+```bash
+cd fidoo-fx-fe && npm install
+```
+
+This only needs to be done once (or after dependency changes). The other four metrics work immediately without it.
 
 ## Usage
 
