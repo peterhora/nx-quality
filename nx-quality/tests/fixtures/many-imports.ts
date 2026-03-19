@@ -15,7 +15,6 @@ import { n } from './n'
 import { o } from './o'
 import { p } from './p'
 import { q } from './q'
-import { r } from './r'
 import type { S } from './s'
 export { a, b }
 
