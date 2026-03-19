@@ -19,7 +19,7 @@
     /* Summary bar */
     .summary { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
     .metric-card { background: #1a1d27; border: 1px solid #2d3748; border-radius: 8px; padding: 16px 20px; min-width: 150px; }
-    .metric-card .label { font-size: 0.75rem; color: #718096; margin-bottom: 4px; }
+    .metric-card .label { font-size: 0.75rem; color: #718096; margin-bottom: 4px; display: flex; align-items: center; gap: 5px; }
     .metric-card .value { font-size: 1.5rem; font-weight: 600; }
     .green { color: #68d391; }
     .amber { color: #f6ad55; }
@@ -27,7 +27,7 @@
 
     /* Table */
     table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
-    th { text-align: left; padding: 8px 12px; background: #1a1d27; color: #718096; font-weight: 500; cursor: pointer; user-select: none; }
+    th { text-align: left; padding: 8px 12px; background: #1a1d27; color: #718096; font-weight: 500; cursor: pointer; user-select: none; white-space: nowrap; }
     th:hover { color: #e2e8f0; }
     td { padding: 8px 12px; border-bottom: 1px solid #1a1d27; }
     tr:hover td { background: #1a1d27; cursor: pointer; }
@@ -40,7 +40,7 @@
     #drilldown h2 { font-size: 1rem; margin-bottom: 12px; }
     .gauge-row { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
     .gauge { background: #0f1117; border-radius: 6px; padding: 12px 16px; min-width: 140px; }
-    .gauge .g-label { font-size: 0.7rem; color: #718096; }
+    .gauge .g-label { font-size: 0.7rem; color: #718096; display: flex; align-items: center; gap: 4px; }
     .gauge .g-value { font-size: 1.1rem; font-weight: 600; margin: 2px 0; }
     .gauge .g-warn { font-size: 0.7rem; color: #718096; }
     .coupling-lists { display: flex; gap: 24px; margin-top: 12px; }
@@ -51,11 +51,76 @@
     /* Charts */
     .chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
     .chart-container { background: #1a1d27; border: 1px solid #2d3748; border-radius: 8px; padding: 16px; }
-    .chart-container h3 { font-size: 0.8rem; color: #718096; margin-bottom: 12px; }
+    .chart-container h3 { font-size: 0.8rem; color: #718096; margin-bottom: 12px; display: flex; align-items: center; gap: 5px; }
     canvas { max-height: 200px; }
 
     .notice { color: #718096; font-size: 0.85rem; padding: 32px; text-align: center; }
     .back-btn { margin-bottom: 12px; padding: 6px 12px; background: transparent; border: 1px solid #2d3748; color: #e2e8f0; border-radius: 4px; cursor: pointer; font-size: 0.8rem; }
+
+    /* (i) button */
+    .info-btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 14px; height: 14px; border-radius: 50%;
+      background: #2d3748; border: 1px solid #4a5568;
+      color: #90cdf4; font-size: 9px; font-weight: 700; font-style: normal;
+      cursor: pointer; flex-shrink: 0; line-height: 1;
+      transition: background 0.15s;
+    }
+    .info-btn:hover { background: #4a5568; }
+
+    /* Sort icons */
+    .sort-icon {
+      font-size: 0.7rem;
+      color: #4a5568;
+      margin-left: 4px;
+      vertical-align: middle;
+      user-select: none;
+    }
+    .sort-icon.active {
+      color: #90cdf4;
+    }
+
+    /* Popover */
+    #popover {
+      position: fixed; z-index: 1000;
+      background: #1a1d27; border: 1px solid #4a5568; border-radius: 8px;
+      padding: 14px 16px; max-width: 320px; min-width: 240px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.6);
+      display: none;
+    }
+    #popover.visible { display: block; }
+    #popover h4 { font-size: 0.85rem; color: #e2e8f0; margin-bottom: 6px; }
+    #popover p { font-size: 0.78rem; color: #a0aec0; line-height: 1.5; margin-bottom: 6px; }
+    #popover p:last-child { margin-bottom: 0; }
+    #popover .pop-thresholds { font-size: 0.75rem; color: #718096; border-top: 1px solid #2d3748; padding-top: 6px; margin-top: 6px; }
+    #popover .pop-thresholds span { margin-right: 10px; }
+    #popover .pop-sci { font-size: 0.72rem; color: #68d391; border-top: 1px solid #2d3748; padding-top: 6px; margin-top: 6px; font-style: italic; }
+
+    /* Science tab */
+    .science-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 900px) { .science-grid { grid-template-columns: 1fr; } }
+    .sci-card { background: #1a1d27; border: 1px solid #2d3748; border-radius: 8px; padding: 20px; }
+    .sci-card h2 { font-size: 0.95rem; color: #90cdf4; margin-bottom: 10px; }
+    .sci-card h3 { font-size: 0.82rem; color: #e2e8f0; margin: 12px 0 4px; }
+    .sci-card p { font-size: 0.8rem; color: #a0aec0; line-height: 1.6; margin-bottom: 8px; }
+    .sci-card ul { padding-left: 16px; margin-bottom: 8px; }
+    .sci-card li { font-size: 0.8rem; color: #a0aec0; line-height: 1.6; }
+    .sci-card li strong { color: #e2e8f0; }
+    .verdict { display: inline-block; font-size: 0.7rem; font-weight: 600; padding: 2px 7px; border-radius: 3px; margin-bottom: 6px; }
+    .verdict-strong { background: #276749; color: #9ae6b4; }
+    .verdict-moderate { background: #744210; color: #fbd38d; }
+    .verdict-weak { background: #63171b; color: #fc8181; }
+    .verdict-used { background: #1a365d; color: #90cdf4; }
+    .sci-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; margin-top: 8px; }
+    .sci-table th { padding: 5px 8px; background: #0f1117; color: #718096; text-align: left; font-weight: 500; }
+    .sci-table td { padding: 5px 8px; border-bottom: 1px solid #2d3748; color: #a0aec0; }
+    .sci-table td:first-child { color: #e2e8f0; font-weight: 500; }
+    .sci-banner { background: #1a1d27; border: 1px solid #2d3748; border-radius: 8px; padding: 16px 20px; margin-bottom: 16px; font-size: 0.82rem; color: #a0aec0; line-height: 1.6; }
+    .sci-banner strong { color: #e2e8f0; }
+    .sci-sources { margin-top: 16px; }
+    .sci-sources h3 { font-size: 0.82rem; color: #718096; margin-bottom: 8px; }
+    .sci-sources a { display: block; font-size: 0.75rem; color: #63b3ed; text-decoration: none; padding: 2px 0; }
+    .sci-sources a:hover { text-decoration: underline; }
   </style>
 </head>
 <body>
@@ -65,23 +130,14 @@
   <div class="tabs">
     <div class="tab active" onclick="showView('snapshot')">Snapshot</div>
     <div class="tab" onclick="showView('trend')">Trend</div>
+    <div class="tab" onclick="showView('science')">Science</div>
   </div>
 
   <!-- Snapshot view -->
   <div id="view-snapshot" class="view active">
     <div class="summary" id="summary-cards"></div>
     <table id="pkg-table">
-      <thead>
-        <tr>
-          <th onclick="sortBy('name')">Package</th>
-          <th onclick="sortBy('loc')">LOC</th>
-          <th onclick="sortBy('complexityRatio')">Complexity</th>
-          <th onclick="sortBy('unitSizeRatio')">Unit Size</th>
-          <th onclick="sortBy('duplicatePercentage')">Duplication</th>
-          <th onclick="sortBy('instability')">Instability</th>
-          <th onclick="sortBy('avgImportsPerFile')">Avg Imports</th>
-        </tr>
-      </thead>
+      <thead id="pkg-thead"></thead>
       <tbody id="pkg-tbody"></tbody>
     </table>
     <div id="drilldown" style="display:none"></div>
@@ -92,11 +148,191 @@
     <div id="trend-content"><div class="notice">Loading history...</div></div>
   </div>
 
+  <!-- Science view -->
+  <div id="view-science" class="view">
+    <div class="sci-banner">
+      This tool implements metrics with the <strong>strongest empirical support</strong> for defect prediction and maintainability, drawn from
+      Chidamber &amp; Kemerer (1994), the SIG Maintainability Model (2007), and systematic literature reviews.
+      The science behind each metric varies — some are well-validated, others are practically useful but theoretically contested.
+    </div>
+    <div class="science-grid">
+
+      <div class="sci-card">
+        <h2>Cyclomatic Complexity</h2>
+        <span class="verdict verdict-moderate">Moderate empirical support</span>
+        <p>Counts linearly independent paths through a function's control flow graph. Each branching statement (if, else, for, while, switch case, catch, &&, ||) adds 1. Formula: M = E − N + 2P where E = edges, N = nodes, P = connected components.</p>
+        <p>Positive correlations with defects exist across many studies, but the key finding is that cyclomatic complexity is nearly perfectly correlated with LOC — it may primarily be a size proxy. Shepperd (1988) argued it adds little beyond simply counting lines.</p>
+        <p><strong>Threshold in this tool:</strong> functions with complexity &gt; 10 count as violations. The ratio of violating to total functions is tracked. Warn at 5%, block at 10%.</p>
+        <p style="color:#718096;font-size:0.75rem">Source: McCabe (1976); critique: Shepperd (1988)</p>
+      </div>
+
+      <div class="sci-card">
+        <h2>Unit Size</h2>
+        <span class="verdict verdict-strong">Strong (SIG-validated for maintainability)</span>
+        <p>Measures the distribution of function lengths. Functions exceeding 50 non-blank, non-comment lines are flagged as violations. The ratio of oversized to total functions is tracked.</p>
+        <p>Part of the SIG Maintainability Model — the most rigorously validated maintainability model, calibrated against a large industrial corpus and independently certified by TÜViT. Smaller units are easier to understand, test, and change independently.</p>
+        <p><strong>Threshold in this tool:</strong> functions &gt; 50 lines (blank/comment excluded). Warn at 5% violation ratio, block at 10%.</p>
+        <p style="color:#718096;font-size:0.75rem">Source: Heitlager, Kuipers, Visser — QUATIC 2007</p>
+      </div>
+
+      <div class="sci-card">
+        <h2>Duplication</h2>
+        <span class="verdict verdict-strong">Directly measurable, widely agreed harmful</span>
+        <p>Detects clone blocks — sequences of ≥ 50 tokens that appear in more than one location. Measured as a percentage of total lines involved in clones, using jscpd.</p>
+        <p>Clones are a direct maintenance liability: bugs fixed in one copy must be fixed in all copies; intent divergence is invisible. Unlike defect-prediction metrics, this one is not contested — duplicated code is agreed to be a problem by both researchers and practitioners.</p>
+        <p><strong>Threshold in this tool:</strong> repo-wide warn 3% / block 5%; per-package warn 5% / block 10%.</p>
+        <p style="color:#718096;font-size:0.75rem">Source: SIG Model; Roy &amp; Cordy (2007) clone survey</p>
+      </div>
+
+      <div class="sci-card">
+        <h2>Instability (Martin's Index)</h2>
+        <span class="verdict verdict-strong">Strong — CBO is among the best OO defect predictors</span>
+        <p>Instability = efferent couplings / (afferent + efferent). Range: 0 (maximally stable — many depend on it, it depends on nothing) to 1 (maximally unstable — depends on many, nobody depends on it).</p>
+        <p>Coupling Between Objects (CBO) — the basis for this metric — has one of the most consistent empirical defect-prediction signals across dozens of CK metrics replication studies. Packages with high instability are fragile: changes in their dependencies cascade inward.</p>
+        <p><strong>Threshold in this tool:</strong> instability &gt; 0.8 (warn), &gt; 0.9 (block). Computed from the Nx dependency graph.</p>
+        <p style="color:#718096;font-size:0.75rem">Source: Martin (1994); CK metrics: Chidamber &amp; Kemerer (1994)</p>
+      </div>
+
+      <div class="sci-card">
+        <h2>Average Imports per File</h2>
+        <span class="verdict verdict-used">Practical proxy for file-level coupling</span>
+        <p>Counts top-level import statements per source file, averaged across the package. A lightweight proxy for CBO (Coupling Between Objects) at the file level — no AST or graph analysis required.</p>
+        <p>Not a classic academic metric, but directly correlates with coupling. Files with many imports are harder to test in isolation and tend to be changed more often due to transitive dependencies. Acts as an early warning before package-level instability worsens.</p>
+        <p><strong>Threshold in this tool:</strong> warn at 15 imports/file, block at 20.</p>
+      </div>
+
+      <div class="sci-card">
+        <h2>Lines of Code (LOC)</h2>
+        <span class="verdict verdict-strong">Surprisingly competitive baseline</span>
+        <p>Total lines of source code, counted across .ts and .tsx files (excluding tests, generated code, and dist). Used as a size normalizer for other metrics and as a standalone signal.</p>
+        <p>Multiple systematic reviews find LOC is among the best single predictors of defects — because larger modules have more places to hide bugs. The uncomfortable implication: many sophisticated metrics do not reliably outperform LOC. It is the baseline every other metric must beat.</p>
+        <p style="color:#718096;font-size:0.75rem">Source: Fenton &amp; Ohlsson (2000); multiple SLRs</p>
+      </div>
+
+      <div class="sci-card">
+        <h2>The SIG Maintainability Model</h2>
+        <span class="verdict verdict-strong">Best-validated maintainability model</span>
+        <p>Maps source code measures to ISO 9126 maintainability sub-characteristics, scored 1–5 stars calibrated against a benchmark corpus. This tool's complexity, unit size, and duplication metrics directly implement three of its five dimensions.</p>
+        <table class="sci-table">
+          <thead><tr><th>Metric</th><th>Targets</th></tr></thead>
+          <tbody>
+            <tr><td>Volume (LOC)</td><td>Analysability</td></tr>
+            <tr><td>Unit Complexity ✓</td><td>Analysability, Testability, Changeability</td></tr>
+            <tr><td>Unit Size ✓</td><td>Analysability, Testability</td></tr>
+            <tr><td>Duplication ✓</td><td>Analysability, Changeability</td></tr>
+            <tr><td>Unit Interfacing</td><td>Testability (not yet implemented)</td></tr>
+          </tbody>
+        </table>
+        <p style="color:#718096;font-size:0.75rem;margin-top:8px">Source: Heitlager, Kuipers, Visser — QUATIC 2007. Certified by TÜViT.</p>
+      </div>
+
+      <div class="sci-card">
+        <h2>What the Science Says</h2>
+        <h3>Strongest predictors of defects</h3>
+        <ul>
+          <li><strong>CBO</strong> — coupling between objects: consistent across dozens of studies</li>
+          <li><strong>RFC</strong> — response for class: strong in OO systems</li>
+          <li><strong>WMC</strong> — weighted methods per class: strong</li>
+          <li><strong>LOC / Size</strong> — deceptively strong; very hard to beat</li>
+          <li><strong>Process metrics</strong> (churn, # authors) — often outperform static metrics in ML studies</li>
+        </ul>
+        <h3>Metrics that underperform their reputation</h3>
+        <ul>
+          <li><strong>Halstead metrics</strong> — rarely beat LOC; psychological foundations unvalidated</li>
+          <li><strong>DIT / NOC</strong> — inheritance depth/breadth; weak and inconsistent</li>
+          <li><strong>LCOM</strong> — multiple conflicting definitions; weak signal</li>
+          <li><strong>Maintainability Index</strong> — derived from a single dataset; the <code>sin(√2.4·C)</code> comment term has no theoretical basis</li>
+        </ul>
+        <h3>The LOC collinearity problem</h3>
+        <p>Nearly every metric correlates with LOC. A metric is only useful if it predicts defects <em>beyond what LOC already tells you</em>. This is the field-wide methodological challenge.</p>
+      </div>
+
+    </div>
+
+    <div class="sci-sources">
+      <h3>Sources</h3>
+      <a href="https://sites.pitt.edu/~ckemerer/CK%20research%20papers/MetricForOOD_ChidamberKemerer94.pdf" target="_blank">CK Metrics Suite — Chidamber &amp; Kemerer (1994)</a>
+      <a href="https://ieeexplore.ieee.org/document/1191795/" target="_blank">Empirical Analysis of CK Metrics for Defects — IEEE Xplore</a>
+      <a href="https://www.ou.nl/documents/40554/349790/T66311_02.pdf" target="_blank">A Practical Model for Measuring Maintainability — SIG (Heitlager, Kuipers, Visser)</a>
+      <a href="https://www.researchgate.net/publication/239763591_The_SQALE_method_for_evaluating_Technical_Debt" target="_blank">The SQALE Method for Evaluating Technical Debt — Letouzey</a>
+      <a href="https://avandeursen.com/2014/08/29/think-twice-before-using-the-maintainability-index/" target="_blank">Think Twice Before Using the Maintainability Index — van Deursen (2014)</a>
+      <a href="https://arxiv.org/pdf/2301.08022" target="_blank">Source Code Metrics for Software Defects Prediction — arXiv (2023)</a>
+      <a href="https://www.sciencedirect.com/science/article/abs/pii/S0950584913000426" target="_blank">Software Fault Prediction Metrics: A Systematic Literature Review — ScienceDirect</a>
+      <a href="https://www.cs.du.edu/~snarayan/sada/teaching/COMP3705/lecture/p1/cycl-1.pdf" target="_blank">McCabe Cyclomatic Complexity Critique — Shepperd</a>
+    </div>
+  </div>
+
+  <!-- Popover -->
+  <div id="popover">
+    <h4 id="pop-title"></h4>
+    <p id="pop-desc"></p>
+    <div class="pop-thresholds" id="pop-thresholds"></div>
+    <div class="pop-sci" id="pop-sci"></div>
+  </div>
+
   <script>
     let report = null
     let history = []
     let sortKey = 'complexityRatio'
     let sortAsc = false
+
+    const METRIC_INFO = {
+      complexity: {
+        title: 'Complexity Ratio',
+        desc: '% of functions with cyclomatic complexity > 10. Each if/else/for/while/switch/&&/|| adds 1 to a function\'s complexity score.',
+        thresholds: 'warn 5% · block 10%',
+        sci: 'Moderate empirical support. Strongly correlated with LOC — may be a size proxy. The >10 threshold is widely used as a practical budget.',
+      },
+      unitSize: {
+        title: 'Unit Size Ratio',
+        desc: '% of functions exceeding 50 non-blank, non-comment lines. Smaller units are easier to understand, test, and change.',
+        thresholds: 'warn 5% · block 10%',
+        sci: 'Part of the SIG Maintainability Model — the best-validated maintainability model, calibrated on a large industrial corpus.',
+      },
+      duplication: {
+        title: 'Code Duplication',
+        desc: '% of lines involved in clone blocks (≥50 token sequences). Measured repo-wide by jscpd. Clones propagate bugs and multiply maintenance cost.',
+        thresholds: 'repo: warn 3% · block 5% — package: warn 5% · block 10%',
+        sci: 'Directly measurable, widely agreed to be harmful. Not contested in the literature — unlike predictive metrics.',
+      },
+      instability: {
+        title: 'Instability Index',
+        desc: 'efferent / (afferent + efferent). 0 = stable (others depend on it). 1 = unstable (depends on many, nobody depends on it). Computed from the Nx dependency graph.',
+        thresholds: 'warn 0.80 · block 0.90',
+        sci: 'Based on CBO (Coupling Between Objects) — one of the strongest empirical defect predictors across dozens of replication studies.',
+      },
+      imports: {
+        title: 'Avg Imports per File',
+        desc: 'Average number of top-level import statements per source file. A lightweight proxy for file-level coupling.',
+        thresholds: 'warn 15 · block 20',
+        sci: 'Practical proxy for CBO. Files with many imports are harder to test in isolation and tend to change frequently due to transitive dependencies.',
+      },
+    }
+
+    // Popover logic
+    const popover = document.getElementById('popover')
+    document.addEventListener('click', () => popover.classList.remove('visible'))
+    popover.addEventListener('click', e => e.stopPropagation())
+
+    function showInfo(key, el) {
+      const info = METRIC_INFO[key]
+      if (!info) return
+      document.getElementById('pop-title').textContent = info.title
+      document.getElementById('pop-desc').textContent = info.desc
+      document.getElementById('pop-thresholds').textContent = info.thresholds
+      document.getElementById('pop-sci').textContent = info.sci
+
+      const rect = el.getBoundingClientRect()
+      popover.classList.add('visible')
+      const pw = popover.offsetWidth
+      const ph = popover.offsetHeight
+      let left = rect.left + window.scrollX
+      let top = rect.bottom + window.scrollY + 6
+      if (left + pw > window.innerWidth - 12) left = window.innerWidth - pw - 12
+      if (top + ph > window.scrollY + window.innerHeight - 12) top = rect.top + window.scrollY - ph - 6
+      popover.style.left = left + 'px'
+      popover.style.top = top + 'px'
+    }
 
     // Load report
     fetch('./latest.json')
@@ -126,7 +362,7 @@
       document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'))
       document.getElementById(`view-${name}`).classList.add('active')
       document.querySelectorAll('.tab').forEach(t => {
-        if (t.textContent.toLowerCase() === name) t.classList.add('active')
+        if (t.textContent.trim().toLowerCase() === name) t.classList.add('active')
       })
     }
 
@@ -139,6 +375,10 @@
     function pct(v) { return (v * 100).toFixed(1) + '%' }
     function fixed2(v) { return v.toFixed(2) }
 
+    function infoBtn(key) {
+      return `<span class="info-btn" onclick="event.stopPropagation();showInfo('${key}',this)">i</span>`
+    }
+
     function render() {
       if (!report) return
       const s = report.summary
@@ -146,17 +386,19 @@
       document.getElementById('meta').textContent =
         `commit ${report.commit} · ${report.branch} · ${new Date(report.timestamp).toLocaleString()} · ${s.packageCount} packages`
 
-      // Summary cards
       const cards = [
-        { label: 'Complexity', value: pct(s.complexityRatio), c: color(s.complexityRatio, t.complexityRatio.warn, t.complexityRatio.block) },
-        { label: 'Unit Size', value: pct(s.unitSizeRatio), c: color(s.unitSizeRatio, t.unitSizeRatio.warn, t.unitSizeRatio.block) },
-        { label: 'Duplication', value: s.duplicatePercentage.toFixed(1) + '%', c: color(s.duplicatePercentage, t.duplicatePercentage.warn, t.duplicatePercentage.block) },
-        { label: 'Instability', value: fixed2(s.avgInstability), c: color(s.avgInstability, t.instability.warn, t.instability.block) },
-        { label: 'Avg Imports', value: s.avgImportsPerFile.toFixed(1), c: color(s.avgImportsPerFile, t.avgImportsPerFile.warn, t.avgImportsPerFile.block) },
-        { label: 'LOC', value: s.totalLoc.toLocaleString(), c: 'green' },
+        { key: 'complexity', label: 'Complexity', value: pct(s.complexityRatio), c: color(s.complexityRatio, t.complexityRatio.warn, t.complexityRatio.block) },
+        { key: 'unitSize',   label: 'Unit Size',  value: pct(s.unitSizeRatio),   c: color(s.unitSizeRatio, t.unitSizeRatio.warn, t.unitSizeRatio.block) },
+        { key: 'duplication',label: 'Duplication',value: s.duplicatePercentage.toFixed(1) + '%', c: color(s.duplicatePercentage, t.duplicatePercentage.warn, t.duplicatePercentage.block) },
+        { key: 'instability',label: 'Instability',value: fixed2(s.avgInstability), c: color(s.avgInstability, t.instability.warn, t.instability.block) },
+        { key: 'imports',    label: 'Avg Imports',value: s.avgImportsPerFile.toFixed(1), c: color(s.avgImportsPerFile, t.avgImportsPerFile.warn, t.avgImportsPerFile.block) },
+        { key: null,         label: 'LOC',        value: s.totalLoc.toLocaleString(), c: 'green' },
       ]
       document.getElementById('summary-cards').innerHTML = cards.map(c =>
-        `<div class="metric-card"><div class="label">${c.label}</div><div class="value ${c.c}">${c.value}</div></div>`
+        `<div class="metric-card">
+          <div class="label">${c.label}${c.key ? infoBtn(c.key) : ''}</div>
+          <div class="value ${c.c}">${c.value}</div>
+        </div>`
       ).join('')
 
       renderTable()
@@ -168,7 +410,30 @@
       renderTable()
     }
 
+    function renderHead() {
+      const cols = [
+        { key: 'name',                label: 'Package',     infoKey: null },
+        { key: 'loc',                 label: 'LOC',         infoKey: null },
+        { key: 'complexityRatio',     label: 'Complexity',  infoKey: 'complexity' },
+        { key: 'unitSizeRatio',       label: 'Unit Size',   infoKey: 'unitSize' },
+        { key: 'duplicatePercentage', label: 'Duplication', infoKey: 'duplication' },
+        { key: 'instability',         label: 'Instability', infoKey: 'instability' },
+        { key: 'avgImportsPerFile',   label: 'Avg Imports', infoKey: 'imports' },
+      ]
+      document.getElementById('pkg-thead').innerHTML = '<tr>' + cols.map(col => {
+        const isActive = sortKey === col.key
+        const icon = isActive
+          ? `<span class="sort-icon active">${sortAsc ? '↑' : '↓'}</span>`
+          : `<span class="sort-icon">↕</span>`
+        const info = col.infoKey
+          ? ` <span class="info-btn" onclick="event.stopPropagation();showInfo('${col.infoKey}',this)">i</span>`
+          : ''
+        return `<th onclick="sortBy('${col.key}')">${col.label}${info}${icon}</th>`
+      }).join('') + '</tr>'
+    }
+
     function renderTable() {
+      renderHead()
       const pkgs = [...report.packages].sort((a, b) => {
         let av = sortKey === 'instability' ? a.coupling.instability : (a[sortKey] ?? 0)
         let bv = sortKey === 'instability' ? b.coupling.instability : (b[sortKey] ?? 0)
@@ -200,11 +465,11 @@
         <button class="back-btn" onclick="document.getElementById('drilldown').style.display='none'">← Back</button>
         <h2>${pkg.name} <span style="color:#718096;font-weight:400;font-size:0.8rem">${pkg.path} · ${pkg.loc.toLocaleString()} LOC · ${pkg.sourceFiles} files · ${pkg.functionCount} functions</span></h2>
         <div class="gauge-row">
-          ${gauge('Complexity', pct(pkg.complexityRatio), color(pkg.complexityRatio, t.complexityRatio.warn, t.complexityRatio.block), `warn ${pct(t.complexityRatio.warn)}`)}
-          ${gauge('Unit Size', pct(pkg.unitSizeRatio), color(pkg.unitSizeRatio, t.unitSizeRatio.warn, t.unitSizeRatio.block), `warn ${pct(t.unitSizeRatio.warn)}`)}
-          ${gauge('Duplication', pkg.duplicatePercentage.toFixed(1)+'%', color(pkg.duplicatePercentage, t.duplicatePercentagePackage.warn, t.duplicatePercentagePackage.block), `warn ${t.duplicatePercentagePackage.warn}%`)}
-          ${gauge('Instability', fixed2(pkg.coupling.instability), color(pkg.coupling.instability, t.instability.warn, t.instability.block), `warn ${t.instability.warn}`)}
-          ${gauge('Avg Imports', pkg.avgImportsPerFile.toFixed(1), color(pkg.avgImportsPerFile, t.avgImportsPerFile.warn, t.avgImportsPerFile.block), `warn ${t.avgImportsPerFile.warn}`)}
+          ${gauge('complexity', 'Complexity', pct(pkg.complexityRatio), color(pkg.complexityRatio, t.complexityRatio.warn, t.complexityRatio.block), `warn ${pct(t.complexityRatio.warn)}`)}
+          ${gauge('unitSize', 'Unit Size', pct(pkg.unitSizeRatio), color(pkg.unitSizeRatio, t.unitSizeRatio.warn, t.unitSizeRatio.block), `warn ${pct(t.unitSizeRatio.warn)}`)}
+          ${gauge('duplication', 'Duplication', pkg.duplicatePercentage.toFixed(1)+'%', color(pkg.duplicatePercentage, t.duplicatePercentagePackage.warn, t.duplicatePercentagePackage.block), `warn ${t.duplicatePercentagePackage.warn}%`)}
+          ${gauge('instability', 'Instability', fixed2(pkg.coupling.instability), color(pkg.coupling.instability, t.instability.warn, t.instability.block), `warn ${t.instability.warn}`)}
+          ${gauge('imports', 'Avg Imports', pkg.avgImportsPerFile.toFixed(1), color(pkg.avgImportsPerFile, t.avgImportsPerFile.warn, t.avgImportsPerFile.block), `warn ${t.avgImportsPerFile.warn}`)}
         </div>
         <div class="coupling-lists">
           <div class="coupling-list"><h3>Depends on (efferent: ${pkg.coupling.efferent})</h3><ul>${efferentList(pkg.name)}</ul></div>
@@ -220,8 +485,12 @@
       dd.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
     }
 
-    function gauge(label, value, c, warn) {
-      return `<div class="gauge"><div class="g-label">${label}</div><div class="g-value ${c}">${value}</div><div class="g-warn">${warn}</div></div>`
+    function gauge(key, label, value, c, warn) {
+      return `<div class="gauge">
+        <div class="g-label">${label} <span class="info-btn" onclick="event.stopPropagation();showInfo('${key}',this)">i</span></div>
+        <div class="g-value ${c}">${value}</div>
+        <div class="g-warn">${warn}</div>
+      </div>`
     }
 
     function efferentList(pkgName) {
@@ -241,16 +510,16 @@
 
       const labels = history.map(h => h.timestamp.slice(0, 10))
       const metrics = [
-        { key: 'complexityRatio', label: 'Complexity Ratio', color: '#fc8181', format: v => (v*100).toFixed(1)+'%' },
-        { key: 'unitSizeRatio', label: 'Unit Size Ratio', color: '#f6ad55', format: v => (v*100).toFixed(1)+'%' },
-        { key: 'duplicatePercentage', label: 'Duplication %', color: '#68d391', format: v => v.toFixed(1)+'%' },
-        { key: 'avgInstability', label: 'Avg Instability', color: '#76e4f7', format: v => v.toFixed(2) },
-        { key: 'avgImportsPerFile', label: 'Avg Imports/File', color: '#b794f4', format: v => v.toFixed(1) },
+        { key: 'complexityRatio',   infoKey: 'complexity',  label: 'Complexity Ratio',  color: '#fc8181', format: v => (v*100).toFixed(1)+'%' },
+        { key: 'unitSizeRatio',     infoKey: 'unitSize',    label: 'Unit Size Ratio',    color: '#f6ad55', format: v => (v*100).toFixed(1)+'%' },
+        { key: 'duplicatePercentage', infoKey: 'duplication', label: 'Duplication %',    color: '#68d391', format: v => v.toFixed(1)+'%' },
+        { key: 'avgInstability',    infoKey: 'instability', label: 'Avg Instability',    color: '#76e4f7', format: v => v.toFixed(2) },
+        { key: 'avgImportsPerFile', infoKey: 'imports',     label: 'Avg Imports/File',   color: '#b794f4', format: v => v.toFixed(1) },
       ]
 
       container.innerHTML = `<div class="chart-grid">${metrics.map(m => `
         <div class="chart-container">
-          <h3>${m.label}</h3>
+          <h3>${m.label} <span class="info-btn" onclick="showInfo('${m.infoKey}',this)">i</span></h3>
           <canvas id="chart-${m.key}"></canvas>
         </div>`).join('')}</div>`
 
