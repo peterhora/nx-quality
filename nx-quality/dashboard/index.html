@@ -421,7 +421,7 @@
       const s = report.summary
       const t = report.thresholds
       document.getElementById('meta').textContent =
-        `commit ${report.commit} · ${report.branch} · ${new Date(report.timestamp).toLocaleString()} · ${s.packageCount} packages`
+        `${document.getElementById('month-select').value} · ${s.packageCount} packages`
 
       const cards = [
         { key: 'complexity', label: 'Complexity', value: pct(s.complexityRatio), c: color(s.complexityRatio, t.complexityRatio.warn, t.complexityRatio.block) },
