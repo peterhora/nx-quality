@@ -599,6 +599,31 @@
       return `<svg width="${W}" height="${H}" style="vertical-align:middle">${line}<circle cx="${lastX.toFixed(1)}" cy="${lastY.toFixed(1)}" r="${R}" fill="${dotColor}"/></svg>`
     }
 
+    function buildPackageMap(history) {
+      const names = new Set()
+      history.forEach(snap => snap.packages.forEach(p => names.add(p.name)))
+
+      const map = {}
+      names.forEach(name => {
+        map[name] = {
+          complexityRatio:     [],
+          unitSizeRatio:       [],
+          duplicatePercentage: [],
+          instability:         [],
+          avgImportsPerFile:   [],
+        }
+        history.forEach(snap => {
+          const pkg = snap.packages.find(p => p.name === name) || null
+          map[name].complexityRatio.push(pkg ? (pkg.complexityRatio ?? null) : null)
+          map[name].unitSizeRatio.push(pkg ? (pkg.unitSizeRatio ?? null) : null)
+          map[name].duplicatePercentage.push(pkg ? (pkg.duplicatePercentage ?? null) : null)
+          map[name].instability.push(pkg ? (pkg.coupling?.instability ?? null) : null)
+          map[name].avgImportsPerFile.push(pkg ? (pkg.avgImportsPerFile ?? null) : null)
+        })
+      })
+      return map
+    }
+
     function renderMonthly() {
       const container = document.getElementById('monthly-content')
       if (monthlyHistory.length === 0) {
