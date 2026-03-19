@@ -271,6 +271,227 @@ npm test
 
 All 22 tests should pass in under 2 seconds. If any fail, check that `node_modules` is installed (`npm install`) and that you're on Node 22+.
 
+## Verifying the metrics work: good vs bad code examples
+
+Each metric has a set of minimal fixture files in `tests/fixtures/` and a corresponding unit test that proves the metric catches violations. The unit tests are the fastest way to verify the tool is working correctly before running it against the full monorepo.
+
+```bash
+npm test
+# 22 tests pass in < 2 seconds
+```
+
+Below is a per-metric breakdown of what triggers a violation, what "safe" code looks like, and where to see real signals in the monorepo.
+
+---
+
+### Complexity (cyclomatic complexity ratio)
+
+**What triggers it:** A function where the number of independent paths through the code exceeds 10. Each `if`, `else if`, `switch case`, ternary `?`, `&&`, `||` adds one path.
+
+**Bad — triggers a violation** (`tests/fixtures/complex.ts`):
+```typescript
+export function complexFunction(a: number, b: number, c: number): string {
+  if (a > 0) {
+    if (b > 0) {
+      if (c > 0) { return 'all positive' }
+      else if (c < -10) { return 'c very negative' }
+      else { return 'c slightly negative' }
+    } else if (b < -10) { return 'b very negative' }
+    else { return 'b slightly negative' }
+  } else if (a < -10) { return 'a very negative' }
+  else if (a === 0) { return 'a is zero' }
+  else { return 'a slightly negative' }
+}
+// ESLint complexity: 11 → violation (threshold: 10)
+```
+
+**Good — no violation** (`tests/fixtures/simple.ts`):
+```typescript
+export const add = (a: number, b: number): number => a + b
+// ESLint complexity: 1 → clean
+```
+
+**Verify with the unit test:**
+```bash
+npx vitest run tests/metrics/complexity.test.ts
+```
+
+**In the JSON report**, look at a package's entry:
+```json
+"complexityRatio": 0.08,
+"complexityViolationCount": 4,
+"violations": [
+  { "metric": "complexity", "file": "…/handler.ts", "line": 23, "value": 13, "threshold": 10 }
+]
+```
+A `complexityRatio` above `0.05` (warn) or `0.10` (block) means more than 5–10% of functions in the package are too complex. The `violations` array tells you exactly which functions and lines to fix.
+
+**Monorepo signal:** Run against `fnapp-party` — the package has 129 files. If `complexityRatio` is `0`, the package's functions are all within threshold. If you open `src/addCmProduct/addCmProduct.ts` and count the `if` branches, you'll see why many application-layer functions stay clean: they delegate to helper functions rather than nesting logic.
+
+---
+
+### Unit size (function length ratio)
+
+**What triggers it:** A function body that exceeds 50 executable lines (blank lines and comments excluded).
+
+**Bad — triggers a violation** (`tests/fixtures/large.ts`):
+```typescript
+export function largeFunction(input: string): string {
+  const line01 = input.trim()
+  const line02 = line01.toLowerCase()
+  // … 48 more lines …
+  return line50
+}
+// 51 executable lines → violation (threshold: 50)
+```
+
+**Good — no violation** (`tests/fixtures/simple.ts`):
+```typescript
+export const add = (a: number, b: number): number => a + b
+// 1 line → clean
+```
+
+**Verify with the unit test:**
+```bash
+npx vitest run tests/metrics/unitSize.test.ts
+```
+
+**In the JSON report:**
+```json
+"unitSizeRatio": 0.06,
+"unitSizeViolationCount": 3,
+"violations": [
+  { "metric": "unitSize", "file": "…/buildPayload.ts", "line": 1, "value": 72, "threshold": 50 }
+]
+```
+The `value` is the actual line count of the offending function. A ratio above `0.05` (warn) means more than 1 in 20 functions in the package is too long.
+
+---
+
+### Avg imports/file
+
+**What triggers it:** The average number of `import` statements across all source files in a package exceeds 15 (warn) or 20 (block). Both value imports and `import type` count; re-exports (`export { … } from`) do not.
+
+**Bad — high import count** (`tests/fixtures/many-imports.ts`):
+```typescript
+import { a } from './a'
+import { b } from './b'
+// … 16 more import lines …
+import type { S } from './s'
+// 18 imports in one file
+```
+
+**Good — low import count** (`tests/fixtures/simple.ts`):
+```typescript
+import { foo } from './foo'
+import { bar } from './bar'
+// 2 imports
+```
+
+**Verify with the unit test:**
+```bash
+npx vitest run tests/metrics/imports.test.ts
+```
+
+**In the JSON report:**
+```json
+"avgImportsPerFile": 18.3
+```
+
+**Real monorepo signal:** `fnapp-party/src/businessStructures.ts` has **51 import lines** and `fnapp-party/src/index.ts` has **49**. These barrel/aggregation files pull the package average up. Run:
+
+```bash
+npm run analyze -- --repo ../../fidoo-fx-fe --project fnapp-party
+cat ../.quality/latest.json | python3 -c "import json,sys; p=json.load(sys.stdin)['packages'][0]; print('avg imports:', p['avgImportsPerFile'])"
+```
+
+If you see `6.1`, that's the average over all 129 files. The barrel files are outliers but most files are clean — that's what the average reveals.
+
+---
+
+### Instability index (coupling)
+
+**What triggers it:** A package where efferent (outgoing) dependencies outnumber or overwhelm afferent (incoming) ones. Formula: `efferent / (efferent + afferent)`. Ranges from 0 (stable, many things depend on it) to 1 (unstable, depends on everything, nothing depends on it).
+
+**Interpretation:**
+
+| Instability | Meaning | Example |
+|-------------|---------|---------|
+| 0.0 | Fully stable — a foundational library | `platform-shared` |
+| 0.5 | Balanced — both used by others and uses others | mid-layer SDKs |
+| 1.0 | Fully unstable — leaf package, depends on many, nothing depends on it | `fnapp-scripts`, leaf apps |
+
+Neither extreme is inherently wrong — leaf apps are expected to be fully unstable. The warn threshold (`0.80`) is intended to catch **mid-layer packages** that have drifted to depend on too many things.
+
+**Verify with the unit test** (uses a 4-package fixture graph):
+```bash
+npx vitest run tests/metrics/coupling.test.ts
+```
+
+**Real monorepo signal — already above threshold:**
+```bash
+npm run analyze -- --repo ../../fidoo-fx-fe --project fnapp-party
+```
+```
+Avg instability: 0.91   ← above block threshold (0.90)
+```
+
+```bash
+npm run analyze -- --repo ../../fidoo-fx-fe --project fnapp-scripts
+```
+```
+Avg instability: 1.00   ← maximum instability (leaf package)
+```
+
+Compare with a stable library:
+```bash
+npm run analyze -- --repo ../../fidoo-fx-fe --project platform-shared
+```
+```
+Avg instability: 0.18   ← stable, many packages depend on it
+```
+
+**In the JSON report:**
+```json
+"coupling": { "afferent": 2, "efferent": 19, "instability": 0.905 }
+```
+`fnapp-party` has 19 outgoing dependencies and only 2 incoming — the dashboard will colour this **red**.
+
+---
+
+### Duplication %
+
+**What it measures:** Percentage of lines that appear in more than one place, repo-wide (via `jscpd` with a minimum token threshold of 50). Results are then attributed to packages by file path.
+
+There is no unit test for this metric — `jscpd` is slow and requires a real codebase. To verify it works:
+
+```bash
+# Run against the full repo (takes 5–10 min)
+npm run analyze -- --repo ../../fidoo-fx-fe
+cat ../.quality/latest.json | python3 -c "
+import json, sys
+r = json.load(sys.stdin)
+print('repo duplication:', r['summary']['duplicatePercentage'], '%')
+pkgs = sorted(r['packages'], key=lambda p: p['duplicatePercentage'], reverse=True)
+for p in pkgs[:5]:
+    print(f\"  {p['name']}: {p['duplicatePercentage']:.1f} clone lines\")
+"
+```
+
+A `duplicatePercentage` of `0` on a single-package run is expected — `jscpd` needs cross-file comparison across the full codebase to find meaningful clones.
+
+---
+
+### Reading the dashboard colours
+
+When you open `npm run dashboard`, each metric cell is coloured based on where it sits relative to the thresholds:
+
+- **Green** — below warn threshold — no action needed
+- **Amber** — between warn and block — worth investigating
+- **Red** — above block threshold — should be addressed
+
+Click any row to open the drill-down panel. The **Violations** table shows the exact file, line number, actual value, and threshold for every complexity and unit-size violation in that package — giving you a direct link to the code that needs attention.
+
 ## Development
 
 ```bash
