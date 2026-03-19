@@ -65,12 +65,21 @@ async function main() {
   mkdirSync(outputDir, { recursive: true })
 
   const months = generateMonths(fromArg)
+
+  if (months.length === 0) {
+    console.log('No months to process — --from is in the future or after current month.')
+    return
+  }
+
   console.log(`\n📅 Monthly history: ${repoPath}`)
   console.log(`   ${months[0]} → ${months[months.length - 1]} (${months.length} months)\n`)
 
   const excludePatterns = loadExcludePatterns()
   let computed = 0
   let skipped = 0
+
+  // Capture branch tip SHA before any checkout so rev-list always walks from the right place
+  const branchTipSha = execSync('git rev-parse HEAD', { cwd: repoPath, stdio: 'pipe' }).toString().trim()
 
   try {
     for (const yyyyMM of months) {
@@ -88,7 +97,7 @@ async function main() {
         const [year, mo] = yyyyMM.split('-')
         const before = `${year}-${mo}-02 00:00:00`
         const hash = execSync(
-          `git rev-list -n 1 --before="${before}" HEAD`,
+          `git rev-list -n 1 --before="${before}" ${branchTipSha}`,
           { cwd: repoPath, stdio: 'pipe' }
         ).toString().trim()
 
@@ -140,27 +149,39 @@ async function main() {
         process.stdout.write(` ✓\n`)
       } catch (err) {
         console.warn(`\n   ⚠️  ${yyyyMM} failed: ${(err as Error).message}`)
+        try {
+          execSync(`git checkout ${branchTipSha} --quiet`, { cwd: repoPath, stdio: 'pipe' })
+        } catch { /* best effort */ }
       }
     }
   } finally {
-    // Restore (always runs)
-    execSync(`git checkout ${branch} --quiet`, { cwd: repoPath, stdio: 'pipe' })
-    if (didStash) {
-      execSync('git stash pop', { cwd: repoPath, stdio: 'pipe' })
-      console.log(`\n   ✓ Restored branch '${branch}' and unstashed local changes`)
-    } else {
-      console.log(`\n   ✓ Restored branch '${branch}'`)
+    // Restore branch (always runs)
+    try {
+      execSync(`git checkout ${branch} --quiet`, { cwd: repoPath, stdio: 'pipe' })
+      if (didStash) {
+        execSync('git stash pop', { cwd: repoPath, stdio: 'pipe' })
+        console.log(`\n   ✓ Restored branch '${branch}' and unstashed local changes`)
+      } else {
+        console.log(`\n   ✓ Restored branch '${branch}'`)
+      }
+    } catch (e) {
+      console.error(`\n   ERROR: failed to restore: ${(e as Error).message}`)
+      console.error(`   You may need to run manually: git checkout ${branch}`)
+      if (didStash) console.error('   And: git stash pop')
+    }
+
+    // Rebuild index from all present YYYY-MM.json files
+    try {
+      const allFiles = readdirSync(outputDir)
+        .filter(f => /^\d{4}-\d{2}\.json$/.test(f))
+        .sort()
+      writeFileSync(resolve(outputDir, 'index.json'), JSON.stringify(allFiles, null, 2))
+      console.log(`\n✅ Monthly history written to ${outputDir}`)
+      console.log(`   ${computed} computed, ${skipped} cached, ${allFiles.length} total in index.json\n`)
+    } catch (e) {
+      console.error(`\n   ERROR: failed to write index.json: ${(e as Error).message}`)
     }
   }
-
-  // Rebuild index from all present YYYY-MM.json files
-  const allFiles = readdirSync(outputDir)
-    .filter(f => /^\d{4}-\d{2}\.json$/.test(f))
-    .sort()
-  writeFileSync(resolve(outputDir, 'index.json'), JSON.stringify(allFiles, null, 2))
-
-  console.log(`\n✅ Monthly history written to ${outputDir}`)
-  console.log(`   ${computed} computed, ${skipped} cached, ${allFiles.length} total in index.json\n`)
 }
 
 main().catch(err => { console.error('❌', err); process.exit(1) })
