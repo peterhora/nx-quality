@@ -46,7 +46,12 @@ export async function measureDuplication(
     return { repoPercentage: 0, perPackage: {} }
   }
 
-  const report: JscpdReport = JSON.parse(readFileSync(reportPath, 'utf8'))
+  let report: JscpdReport
+  try {
+    report = JSON.parse(readFileSync(reportPath, 'utf8')) as JscpdReport
+  } catch {
+    return { repoPercentage: 0, perPackage: {} }
+  }
   const repoPercentage = report.statistics?.total?.percentage ?? 0
 
   // Attribute clone lines to packages by file path prefix
