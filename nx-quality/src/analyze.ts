@@ -74,6 +74,18 @@ async function main() {
 
   writeReport(report, config.outputDir)
 
+  if (config.diff) {
+    const { loadPreviousReport, computeRegressions, printRegressionTable, shouldExit1 } = await import('./diff.js')
+    const previous = loadPreviousReport(config.outputDir)
+    if (previous) {
+      const regressions = computeRegressions(previous, report)
+      printRegressionTable(regressions)
+      if (shouldExit1(regressions)) process.exit(1)
+    } else {
+      console.log('ℹ️  No previous report found — skipping diff (first run)')
+    }
+  }
+
   // Print summary
   const s = report.summary
   console.log(`\n📈 Summary (${commit} on ${branch})`)
