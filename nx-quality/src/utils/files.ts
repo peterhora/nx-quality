@@ -30,7 +30,12 @@ async function walk(
 
     if (micromatch([relativePath], excludePatterns).length > 0) continue
 
-    const s = await stat(fullPath)
+    let s: Awaited<ReturnType<typeof stat>>
+    try {
+      s = await stat(fullPath)
+    } catch {
+      continue
+    }
     if (s.isDirectory()) {
       await walk(root, fullPath, excludePatterns, results)
     } else if (s.isFile() && (extname(entry) === '.ts' || extname(entry) === '.tsx')) {

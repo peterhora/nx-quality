@@ -8,7 +8,7 @@ describe('getSourceFiles', () => {
   it('returns .ts files from a directory', async () => {
     const files = await getSourceFiles(FIXTURES, [])
     expect(files.length).toBeGreaterThan(0)
-    expect(files.every(f => f.endsWith('.ts'))).toBe(true)
+    expect(files.every(f => f.endsWith('.ts') || f.endsWith('.tsx'))).toBe(true)
   })
 
   it('excludes files matching exclude patterns', async () => {
