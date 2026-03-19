@@ -1,0 +1,13 @@
+{
+  "exclude": [
+    "**/generated/**",
+    "**/mockMerkData/**",
+    "**/*.spec.ts",
+    "**/*.spec.tsx",
+    "**/*.test.ts",
+    "**/*.test.tsx",
+    "**/__tests__/**",
+    "**/dist/**",
+    "**/node_modules/**"
+  ]
+}

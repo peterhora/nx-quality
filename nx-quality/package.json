@@ -1,0 +1,21 @@
+{
+  "name": "nx-quality",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "analyze": "tsx src/analyze.ts",
+    "history": "tsx src/history.ts",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "@typescript-eslint/parser": "^8.0.0",
+    "eslint": "^9.0.0",
+    "jscpd": "^4.0.5",
+    "minimist": "^1.2.8",
+    "micromatch": "^4.0.8",
+    "tsx": "^4.19.0",
+    "typescript": "^5.8.0",
+    "vitest": "^2.0.0"
+  }
+}
