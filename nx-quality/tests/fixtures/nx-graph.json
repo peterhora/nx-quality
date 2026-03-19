@@ -1,0 +1,21 @@
+{
+  "graph": {
+    "nodes": {
+      "pkg-a": { "name": "pkg-a", "type": "lib", "data": { "root": "libs/pkg-a" } },
+      "pkg-b": { "name": "pkg-b", "type": "lib", "data": { "root": "libs/pkg-b" } },
+      "pkg-c": { "name": "pkg-c", "type": "lib", "data": { "root": "libs/pkg-c" } },
+      "pkg-d": { "name": "pkg-d", "type": "lib", "data": { "root": "libs/pkg-d" } }
+    },
+    "dependencies": {
+      "pkg-a": [
+        { "source": "pkg-a", "target": "pkg-b", "type": "static" },
+        { "source": "pkg-a", "target": "pkg-c", "type": "static" }
+      ],
+      "pkg-b": [
+        { "source": "pkg-b", "target": "pkg-c", "type": "static" }
+      ],
+      "pkg-c": [],
+      "pkg-d": []
+    }
+  }
+}
