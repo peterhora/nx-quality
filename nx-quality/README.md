@@ -193,7 +193,9 @@ npx tsx src/monthly-history.ts --from 202501 [--repo /path] [--output /path]
 
 **Arguments:**
 
-| `--from` | required | Start month YYYYMM (e.g. 202501), inclusive |
+| Arg | Default | Description |
+|-----|---------|-------------|
+| `--from` | required | Start month `YYYYMM` (e.g. `202501`), inclusive |
 | `--repo` | `../../fidoo-fx-fe` | Path to target monorepo |
 | `--output` | `../.quality/monthly` | Output directory |
 
@@ -205,7 +207,9 @@ Each run writes one JSON file per month and rebuilds an index:
 .quality/
   monthly/
     2025-01.json   ← one QualityReport per month
-    index.json     ← ordered list of filenames
+    2025-02.json
+    ...
+    index.json     ← ordered list of filenames (rebuilt on every run)
 ```
 
 **Incremental runs:** If a month's file already exists it is skipped. Running `--from 202401` after `--from 202501` computes the 12 missing older months, reuses existing snapshots, and rebuilds `index.json` covering all 24.
