@@ -6,7 +6,8 @@
     "analyze": "tsx src/analyze.ts",
     "history": "tsx src/history.ts",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "dashboard": "cp dashboard/index.html ../.quality/index.html && npx serve ../.quality"
   },
   "devDependencies": {
     "@typescript-eslint/parser": "^8.0.0",

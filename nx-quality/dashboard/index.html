@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>nx-quality dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, sans-serif; background: #0f1117; color: #e2e8f0; padding: 24px; }
+    h1 { font-size: 1.4rem; margin-bottom: 4px; }
+    .meta { font-size: 0.8rem; color: #718096; margin-bottom: 24px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 24px; }
+    .tab { padding: 8px 16px; background: #1a1d27; border: 1px solid #2d3748; border-radius: 6px; cursor: pointer; font-size: 0.85rem; }
+    .tab.active { background: #2d3748; border-color: #4a5568; }
+    .view { display: none; }
+    .view.active { display: block; }
+
+    /* Summary bar */
+    .summary { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+    .metric-card { background: #1a1d27; border: 1px solid #2d3748; border-radius: 8px; padding: 16px 20px; min-width: 150px; }
+    .metric-card .label { font-size: 0.75rem; color: #718096; margin-bottom: 4px; }
+    .metric-card .value { font-size: 1.5rem; font-weight: 600; }
+    .green { color: #68d391; }
+    .amber { color: #f6ad55; }
+    .red   { color: #fc8181; }
+
+    /* Table */
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th { text-align: left; padding: 8px 12px; background: #1a1d27; color: #718096; font-weight: 500; cursor: pointer; user-select: none; }
+    th:hover { color: #e2e8f0; }
+    td { padding: 8px 12px; border-bottom: 1px solid #1a1d27; }
+    tr:hover td { background: #1a1d27; cursor: pointer; }
+    .cell-green { color: #68d391; }
+    .cell-amber { color: #f6ad55; }
+    .cell-red   { color: #fc8181; }
+
+    /* Drill-down */
+    #drilldown { background: #1a1d27; border: 1px solid #2d3748; border-radius: 8px; padding: 20px; margin-top: 16px; }
+    #drilldown h2 { font-size: 1rem; margin-bottom: 12px; }
+    .gauge-row { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+    .gauge { background: #0f1117; border-radius: 6px; padding: 12px 16px; min-width: 140px; }
+    .gauge .g-label { font-size: 0.7rem; color: #718096; }
+    .gauge .g-value { font-size: 1.1rem; font-weight: 600; margin: 2px 0; }
+    .gauge .g-warn { font-size: 0.7rem; color: #718096; }
+    .coupling-lists { display: flex; gap: 24px; margin-top: 12px; }
+    .coupling-list h3 { font-size: 0.8rem; color: #718096; margin-bottom: 6px; }
+    .coupling-list ul { list-style: none; }
+    .coupling-list li { font-size: 0.8rem; padding: 2px 0; }
+
+    /* Charts */
+    .chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .chart-container { background: #1a1d27; border: 1px solid #2d3748; border-radius: 8px; padding: 16px; }
+    .chart-container h3 { font-size: 0.8rem; color: #718096; margin-bottom: 12px; }
+    canvas { max-height: 200px; }
+
+    .notice { color: #718096; font-size: 0.85rem; padding: 32px; text-align: center; }
+    .back-btn { margin-bottom: 12px; padding: 6px 12px; background: transparent; border: 1px solid #2d3748; color: #e2e8f0; border-radius: 4px; cursor: pointer; font-size: 0.8rem; }
+  </style>
+</head>
+<body>
+  <h1>nx-quality</h1>
+  <div class="meta" id="meta">Loading...</div>
+
+  <div class="tabs">
+    <div class="tab active" onclick="showView('snapshot')">Snapshot</div>
+    <div class="tab" onclick="showView('trend')">Trend</div>
+  </div>
+
+  <!-- Snapshot view -->
+  <div id="view-snapshot" class="view active">
+    <div class="summary" id="summary-cards"></div>
+    <table id="pkg-table">
+      <thead>
+        <tr>
+          <th onclick="sortBy('name')">Package</th>
+          <th onclick="sortBy('loc')">LOC</th>
+          <th onclick="sortBy('complexityRatio')">Complexity</th>
+          <th onclick="sortBy('unitSizeRatio')">Unit Size</th>
+          <th onclick="sortBy('duplicatePercentage')">Duplication</th>
+          <th onclick="sortBy('instability')">Instability</th>
+          <th onclick="sortBy('avgImportsPerFile')">Avg Imports</th>
+        </tr>
+      </thead>
+      <tbody id="pkg-tbody"></tbody>
+    </table>
+    <div id="drilldown" style="display:none"></div>
+  </div>
+
+  <!-- Trend view -->
+  <div id="view-trend" class="view">
+    <div id="trend-content"><div class="notice">Loading history...</div></div>
+  </div>
+
+  <script>
+    let report = null
+    let history = []
+    let sortKey = 'complexityRatio'
+    let sortAsc = false
+
+    // Load report
+    fetch('./latest.json')
+      .then(r => r.json())
+      .then(data => {
+        report = data
+        render()
+      })
+      .catch(() => {
+        document.getElementById('meta').textContent = 'Error: could not load latest.json — run: npx serve .quality/'
+      })
+
+    // Load history
+    fetch('./history/index.json')
+      .then(r => r.json())
+      .then(async files => {
+        history = await Promise.all(
+          files.map(f => fetch(`./history/${f}`).then(r => r.json()).catch(() => null))
+        )
+        history = history.filter(Boolean)
+        renderTrend()
+      })
+      .catch(() => { /* no history */ })
+
+    function showView(name) {
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'))
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'))
+      document.getElementById(`view-${name}`).classList.add('active')
+      document.querySelectorAll('.tab').forEach(t => {
+        if (t.textContent.toLowerCase() === name) t.classList.add('active')
+      })
+    }
+
+    function color(val, warn, block) {
+      if (val > block) return 'red'
+      if (val > warn) return 'amber'
+      return 'green'
+    }
+
+    function pct(v) { return (v * 100).toFixed(1) + '%' }
+    function fixed2(v) { return v.toFixed(2) }
+
+    function render() {
+      if (!report) return
+      const s = report.summary
+      const t = report.thresholds
+      document.getElementById('meta').textContent =
+        `commit ${report.commit} · ${report.branch} · ${new Date(report.timestamp).toLocaleString()} · ${s.packageCount} packages`
+
+      // Summary cards
+      const cards = [
+        { label: 'Complexity', value: pct(s.complexityRatio), c: color(s.complexityRatio, t.complexityRatio.warn, t.complexityRatio.block) },
+        { label: 'Unit Size', value: pct(s.unitSizeRatio), c: color(s.unitSizeRatio, t.unitSizeRatio.warn, t.unitSizeRatio.block) },
+        { label: 'Duplication', value: s.duplicatePercentage.toFixed(1) + '%', c: color(s.duplicatePercentage, t.duplicatePercentage.warn, t.duplicatePercentage.block) },
+        { label: 'Instability', value: fixed2(s.avgInstability), c: color(s.avgInstability, t.instability.warn, t.instability.block) },
+        { label: 'Avg Imports', value: s.avgImportsPerFile.toFixed(1), c: color(s.avgImportsPerFile, t.avgImportsPerFile.warn, t.avgImportsPerFile.block) },
+        { label: 'LOC', value: s.totalLoc.toLocaleString(), c: 'green' },
+      ]
+      document.getElementById('summary-cards').innerHTML = cards.map(c =>
+        `<div class="metric-card"><div class="label">${c.label}</div><div class="value ${c.c}">${c.value}</div></div>`
+      ).join('')
+
+      renderTable()
+    }
+
+    function sortBy(key) {
+      if (sortKey === key) sortAsc = !sortAsc
+      else { sortKey = key; sortAsc = false }
+      renderTable()
+    }
+
+    function renderTable() {
+      const pkgs = [...report.packages].sort((a, b) => {
+        let av = sortKey === 'instability' ? a.coupling.instability : (a[sortKey] ?? 0)
+        let bv = sortKey === 'instability' ? b.coupling.instability : (b[sortKey] ?? 0)
+        if (typeof av === 'string') return sortAsc ? av.localeCompare(bv) : bv.localeCompare(av)
+        return sortAsc ? av - bv : bv - av
+      })
+      const t = report.thresholds
+      document.getElementById('pkg-tbody').innerHTML = pkgs.map(p => {
+        const inst = p.coupling.instability
+        return `<tr onclick="showDrilldown('${p.name}')">
+          <td>${p.name}</td>
+          <td>${p.loc.toLocaleString()}</td>
+          <td class="cell-${color(p.complexityRatio, t.complexityRatio.warn, t.complexityRatio.block)}">${pct(p.complexityRatio)}</td>
+          <td class="cell-${color(p.unitSizeRatio, t.unitSizeRatio.warn, t.unitSizeRatio.block)}">${pct(p.unitSizeRatio)}</td>
+          <td class="cell-${color(p.duplicatePercentage, t.duplicatePercentagePackage.warn, t.duplicatePercentagePackage.block)}">${p.duplicatePercentage.toFixed(1)}%</td>
+          <td class="cell-${color(inst, t.instability.warn, t.instability.block)}">${fixed2(inst)}</td>
+          <td class="cell-${color(p.avgImportsPerFile, t.avgImportsPerFile.warn, t.avgImportsPerFile.block)}">${p.avgImportsPerFile.toFixed(1)}</td>
+        </tr>`
+      }).join('')
+    }
+
+    function showDrilldown(pkgName) {
+      const pkg = report.packages.find(p => p.name === pkgName)
+      if (!pkg) return
+      const t = report.thresholds
+      const dd = document.getElementById('drilldown')
+      dd.style.display = 'block'
+      dd.innerHTML = `
+        <button class="back-btn" onclick="document.getElementById('drilldown').style.display='none'">← Back</button>
+        <h2>${pkg.name} <span style="color:#718096;font-weight:400;font-size:0.8rem">${pkg.path} · ${pkg.loc.toLocaleString()} LOC · ${pkg.sourceFiles} files · ${pkg.functionCount} functions</span></h2>
+        <div class="gauge-row">
+          ${gauge('Complexity', pct(pkg.complexityRatio), color(pkg.complexityRatio, t.complexityRatio.warn, t.complexityRatio.block), `warn ${pct(t.complexityRatio.warn)}`)}
+          ${gauge('Unit Size', pct(pkg.unitSizeRatio), color(pkg.unitSizeRatio, t.unitSizeRatio.warn, t.unitSizeRatio.block), `warn ${pct(t.unitSizeRatio.warn)}`)}
+          ${gauge('Duplication', pkg.duplicatePercentage.toFixed(1)+'%', color(pkg.duplicatePercentage, t.duplicatePercentagePackage.warn, t.duplicatePercentagePackage.block), `warn ${t.duplicatePercentagePackage.warn}%`)}
+          ${gauge('Instability', fixed2(pkg.coupling.instability), color(pkg.coupling.instability, t.instability.warn, t.instability.block), `warn ${t.instability.warn}`)}
+          ${gauge('Avg Imports', pkg.avgImportsPerFile.toFixed(1), color(pkg.avgImportsPerFile, t.avgImportsPerFile.warn, t.avgImportsPerFile.block), `warn ${t.avgImportsPerFile.warn}`)}
+        </div>
+        <div class="coupling-lists">
+          <div class="coupling-list"><h3>Depends on (efferent: ${pkg.coupling.efferent})</h3><ul>${efferentList(pkg.name)}</ul></div>
+          <div class="coupling-list"><h3>Depended on by (afferent: ${pkg.coupling.afferent})</h3><ul>${afferentList(pkg.name)}</ul></div>
+        </div>
+        ${pkg.violations.length > 0 ? `
+          <h3 style="font-size:0.8rem;color:#718096;margin-top:16px;margin-bottom:8px">Violations (${pkg.violations.length})</h3>
+          <table style="font-size:0.78rem">
+            <thead><tr><th>Metric</th><th>File</th><th>Line</th><th>Value</th><th>Threshold</th></tr></thead>
+            <tbody>${pkg.violations.map(v => `<tr><td>${v.metric}</td><td style="color:#90cdf4">${v.file.split('/').slice(-2).join('/')}</td><td>${v.line}</td><td class="cell-red">${v.value}</td><td>${v.threshold}</td></tr>`).join('')}</tbody>
+          </table>` : '<p style="color:#718096;font-size:0.8rem;margin-top:12px">No violations</p>'}
+      `
+      dd.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    }
+
+    function gauge(label, value, c, warn) {
+      return `<div class="gauge"><div class="g-label">${label}</div><div class="g-value ${c}">${value}</div><div class="g-warn">${warn}</div></div>`
+    }
+
+    function efferentList(pkgName) {
+      return `<li style="color:#718096">(detailed list requires nx graph data)</li>`
+    }
+
+    function afferentList(pkgName) {
+      return `<li style="color:#718096">(detailed list requires nx graph data)</li>`
+    }
+
+    function renderTrend() {
+      const container = document.getElementById('trend-content')
+      if (history.length === 0) {
+        container.innerHTML = '<div class="notice">No history yet — run: npx tsx src/history.ts</div>'
+        return
+      }
+
+      const labels = history.map(h => h.timestamp.slice(0, 10))
+      const metrics = [
+        { key: 'complexityRatio', label: 'Complexity Ratio', color: '#fc8181', format: v => (v*100).toFixed(1)+'%' },
+        { key: 'unitSizeRatio', label: 'Unit Size Ratio', color: '#f6ad55', format: v => (v*100).toFixed(1)+'%' },
+        { key: 'duplicatePercentage', label: 'Duplication %', color: '#68d391', format: v => v.toFixed(1)+'%' },
+        { key: 'avgInstability', label: 'Avg Instability', color: '#76e4f7', format: v => v.toFixed(2) },
+        { key: 'avgImportsPerFile', label: 'Avg Imports/File', color: '#b794f4', format: v => v.toFixed(1) },
+      ]
+
+      container.innerHTML = `<div class="chart-grid">${metrics.map(m => `
+        <div class="chart-container">
+          <h3>${m.label}</h3>
+          <canvas id="chart-${m.key}"></canvas>
+        </div>`).join('')}</div>`
+
+      for (const m of metrics) {
+        const data = history.map(h => h.summary[m.key] ?? 0)
+        new Chart(document.getElementById(`chart-${m.key}`), {
+          type: 'line',
+          data: {
+            labels,
+            datasets: [{ data, borderColor: m.color, backgroundColor: m.color + '20', fill: true, tension: 0.3, pointRadius: 3 }],
+          },
+          options: {
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { ticks: { color: '#718096', maxTicksLimit: 8 }, grid: { color: '#1a1d27' } },
+              y: { ticks: { color: '#718096' }, grid: { color: '#2d3748' } },
+            },
+          },
+        })
+      }
+    }
+  </script>
+</body>
+</html>
