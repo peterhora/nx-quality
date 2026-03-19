@@ -1,10 +1,18 @@
 import { execSync } from 'child_process'
-import { existsSync, mkdirSync } from 'fs'
+import { existsSync, mkdirSync, writeFileSync, readdirSync } from 'fs'
 import { resolve } from 'path'
 import minimist from 'minimist'
 import { loadExcludePatterns } from './config.js'
 import { getCurrentBranch } from './utils/git.js'
 import { validateFrom, generateMonths } from './utils/months.js'
+import { getSourceFiles } from './utils/files.js'
+import { measureComplexity } from './metrics/complexity.js'
+import { measureUnitSize } from './metrics/unitSize.js'
+import { measureImports } from './metrics/imports.js'
+import { getCouplingMetrics } from './metrics/coupling.js'
+import { measureDuplication } from './metrics/duplication.js'
+import { buildReport } from './report.js'
+import { discoverPackages, countLoc } from './analyze.js'
 
 async function main() {
   const args = minimist(process.argv.slice(2), {
@@ -60,16 +68,99 @@ async function main() {
   console.log(`\n📅 Monthly history: ${repoPath}`)
   console.log(`   ${months[0]} → ${months[months.length - 1]} (${months.length} months)\n`)
 
-  // TODO: loop (Task 3)
+  const excludePatterns = loadExcludePatterns()
+  let computed = 0
+  let skipped = 0
 
-  execSync(`git checkout ${branch} --quiet`, { cwd: repoPath, stdio: 'pipe' })
-  if (didStash) {
-    execSync('git stash pop', { cwd: repoPath, stdio: 'pipe' })
-    console.log(`\n   ✓ Restored branch '${branch}' and unstashed local changes`)
-  } else {
-    console.log(`\n   ✓ Restored branch '${branch}'`)
+  try {
+    for (const yyyyMM of months) {
+      const outFile = resolve(outputDir, `${yyyyMM}.json`)
+
+      // Skip if already cached
+      if (existsSync(outFile)) {
+        console.log(`   ${yyyyMM} skipped (cached)`)
+        skipped++
+        continue
+      }
+
+      try {
+        // Find commit at 1st of month
+        const [year, mo] = yyyyMM.split('-')
+        const before = `${year}-${mo}-02 00:00:00`
+        const hash = execSync(
+          `git rev-list -n 1 --before="${before}" HEAD`,
+          { cwd: repoPath, stdio: 'pipe' }
+        ).toString().trim()
+
+        if (!hash) {
+          console.warn(`   ${yyyyMM} skipped (no commits before ${before})`)
+          continue
+        }
+
+        process.stdout.write(`   ${yyyyMM} ${hash.slice(0, 8)}...`)
+
+        execSync(`git checkout ${hash} --quiet`, { cwd: repoPath, stdio: 'pipe' })
+
+        // All five metrics
+        const couplingMap = await getCouplingMetrics(repoPath, outputDir)
+        const { repoPercentage, perPackage } = await measureDuplication(repoPath, outputDir, excludePatterns)
+        const pkgs = discoverPackages(repoPath)
+        const packageReports = []
+
+        for (const pkg of pkgs) {
+          const files = await getSourceFiles(pkg.absPath, excludePatterns)
+          if (files.length === 0) continue
+          const [complexity, unitSize, imports] = await Promise.all([
+            measureComplexity(files),
+            measureUnitSize(files),
+            measureImports(files),
+          ])
+          packageReports.push({
+            name: pkg.name,
+            path: pkg.relPath,
+            loc: countLoc(files),
+            sourceFiles: files.length,
+            functionCount: complexity.functionCount,
+            complexityRatio: complexity.complexityRatio,
+            complexityViolationCount: complexity.complexityViolationCount,
+            unitSizeRatio: unitSize.unitSizeRatio,
+            unitSizeViolationCount: unitSize.unitSizeViolationCount,
+            duplicatePercentage: perPackage[pkg.name] ?? 0,
+            coupling: couplingMap[pkg.name] ?? { afferent: 0, efferent: 0, instability: 0 },
+            avgImportsPerFile: imports.avgImportsPerFile,
+            violations: [...complexity.violations, ...unitSize.violations],
+          })
+        }
+
+        const report = buildReport(packageReports, repoPercentage, hash.slice(0, 8), branch)
+        report.timestamp = `${year}-${mo}-01T00:00:00Z`
+
+        writeFileSync(outFile, JSON.stringify(report, null, 2))
+        computed++
+        process.stdout.write(` ✓\n`)
+      } catch (err) {
+        console.warn(`\n   ⚠️  ${yyyyMM} failed: ${(err as Error).message}`)
+      }
+    }
+  } finally {
+    // Restore (always runs)
+    execSync(`git checkout ${branch} --quiet`, { cwd: repoPath, stdio: 'pipe' })
+    if (didStash) {
+      execSync('git stash pop', { cwd: repoPath, stdio: 'pipe' })
+      console.log(`\n   ✓ Restored branch '${branch}' and unstashed local changes`)
+    } else {
+      console.log(`\n   ✓ Restored branch '${branch}'`)
+    }
   }
-  console.log('\n✅ Done (no snapshots computed yet)\n')
+
+  // Rebuild index from all present YYYY-MM.json files
+  const allFiles = readdirSync(outputDir)
+    .filter(f => /^\d{4}-\d{2}\.json$/.test(f))
+    .sort()
+  writeFileSync(resolve(outputDir, 'index.json'), JSON.stringify(allFiles, null, 2))
+
+  console.log(`\n✅ Monthly history written to ${outputDir}`)
+  console.log(`   ${computed} computed, ${skipped} cached, ${allFiles.length} total in index.json\n`)
 }
 
 main().catch(err => { console.error('❌', err); process.exit(1) })
