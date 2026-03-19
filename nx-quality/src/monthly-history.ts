@@ -55,6 +55,7 @@ async function main() {
   }
 
   const branch = getCurrentBranch(repoPath)
+  const branchTipSha = execSync('git rev-parse HEAD', { cwd: repoPath, stdio: 'pipe' }).toString().trim()
 
   mkdirSync(outputDir, { recursive: true })
 
@@ -77,9 +78,6 @@ async function main() {
   const excludePatterns = loadExcludePatterns()
   let computed = 0
   let skipped = 0
-
-  // Capture branch tip SHA before any checkout so rev-list always walks from the right place
-  const branchTipSha = execSync('git rev-parse HEAD', { cwd: repoPath, stdio: 'pipe' }).toString().trim()
 
   try {
     for (const yyyyMM of months) {
