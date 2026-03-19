@@ -5,6 +5,7 @@
   "scripts": {
     "analyze": "tsx src/analyze.ts",
     "history": "tsx src/history.ts",
+    "monthly": "tsx src/monthly-history.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "dashboard": "cp dashboard/index.html ../.quality/index.html && npx serve ../.quality"

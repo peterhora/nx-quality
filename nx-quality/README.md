@@ -168,6 +168,54 @@ This checks out each commit, runs the per-package metrics (duplication is skippe
 
 > **Warning:** The history command does `git checkout` on the monorepo. If interrupted it will leave the monorepo in a detached HEAD state — run `git checkout fxdev` to recover.
 
+### Monthly history
+
+One snapshot per calendar month, taken at the 1st of each month. Results are cached — re-running with a wider `--from` only computes missing months.
+
+**Pre-requisite (one-time):**
+
+First, install dependencies in the target monorepo:
+
+```bash
+cd path/to/fidoo-fx-fe
+npm install
+```
+
+This installs `node_modules` and persists across git checkouts. It is only needed once (or after dependency changes).
+
+**Usage:**
+
+```bash
+npm run monthly -- --from 202501
+# or with explicit options:
+npx tsx src/monthly-history.ts --from 202501 [--repo /path] [--output /path]
+```
+
+**Arguments:**
+
+| `--from` | required | Start month YYYYMM (e.g. 202501), inclusive |
+| `--repo` | `../../fidoo-fx-fe` | Path to target monorepo |
+| `--output` | `../.quality/monthly` | Output directory |
+
+**Output:**
+
+Each run writes one JSON file per month and rebuilds an index:
+
+```
+.quality/
+  monthly/
+    2025-01.json   ← one QualityReport per month
+    index.json     ← ordered list of filenames
+```
+
+**Incremental runs:** If a month's file already exists it is skipped. Running `--from 202401` after `--from 202501` computes the 12 missing older months, reuses existing snapshots, and rebuilds `index.json` covering all 24.
+
+**View the results:** After running, open the dashboard and click the **Monthly** tab:
+
+```bash
+npm run dashboard
+```
+
 ## Thresholds
 
 Defined in `src/config.ts`. All thresholds are applied per-package unless noted.
