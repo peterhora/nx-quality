@@ -538,7 +538,7 @@
 
       container.innerHTML = `<div class="chart-grid">${metrics.map(m => `
         <div class="chart-container">
-          <h3>${m.label} <span class="info-btn" onclick="showInfo('${m.infoKey}',this)">i</span></h3>
+          <h3>${m.label} <span class="info-btn" onclick="event.stopPropagation();showInfo('${m.infoKey}',this)">i</span></h3>
           <canvas id="chart-${m.key}"></canvas>
         </div>`).join('')}</div>`
 
@@ -579,7 +579,7 @@
 
       container.innerHTML = `<div class="chart-grid">${metrics.map(m => `
         <div class="chart-container">
-          <h3>${m.label} <span class="info-btn" onclick="showInfo('${m.infoKey}',this)">i</span></h3>
+          <h3>${m.label} <span class="info-btn" onclick="event.stopPropagation();showInfo('${m.infoKey}',this)">i</span></h3>
           <canvas id="monthly-chart-${m.key}"></canvas>
         </div>`).join('')}</div>`
 
