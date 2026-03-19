@@ -42,7 +42,8 @@ Executed before any git operations, in this order:
 3. **`node_modules` presence check** — verify `<repoPath>/node_modules` exists. If absent, print:
    > *"Run `npm install` in `<repoPath>` first. Only needed once — `node_modules` is gitignored and persists across all git checkouts."*
    Exit 1.
-4. **Stash local changes** — `git stash` in target repo; record whether a stash was created so it can be popped on completion.
+4. **Capture branch and HEAD** — call `getCurrentBranch(repoPath)` and `git rev-parse HEAD` once here, before any checkout, storing both for use in the restore step.
+5. **Stash local changes** — `git stash` in target repo. Capture the output and set `didStash = !output.includes('No local changes to save')`. Only call `git stash pop` during restore if `didStash` is true.
 
 ---
 
@@ -54,18 +55,20 @@ Build an ordered array of `YYYY-MM` strings from `--from` through the current mo
 
 ### Per-month algorithm
 
+Each iteration is wrapped in `try/catch`. On failure, log a warning and continue to the next month — do not abort the loop or skip the final restore.
+
 For each `YYYY-MM`:
 
-1. **Find commit** — `git rev-list -n 1 --before="YYYY-MM-02 00:00:00" HEAD` in the target repo. This returns the last commit that existed on or before midnight on the 1st of the month.
+1. **Find commit** — `git rev-list -n 1 --before="YYYY-MM-02 00:00:00" HEAD` in the target repo. This returns the last commit that existed on or before midnight on the 1st of the month. `--before="YYYY-MM-02"` is the correct boundary for all months including the current one (e.g. in mid-March, `--before="2026-03-02"` returns the last commit on or before March 1st).
 2. **No commit found** — if the command returns empty (repo predates that month), log a warning and skip.
 3. **Checkout** — `git checkout <hash> --quiet`.
 4. **Run all five metrics:**
    - Complexity (ESLint AST, per-package)
    - Unit size (ESLint AST, per-package)
    - Imports (ESLint AST, per-package)
-   - Coupling — `npx nx graph` with `cwd: repoPath`. Gracefully returns `{}` on failure (same as existing code).
-   - Duplication — `npx jscpd` resolved from `nx-quality/node_modules`. Gracefully returns `0` on failure.
-5. **Build report** — `buildReport(packageReports, repoPercentage, commitHash, branch)`. Override `report.timestamp` to `${YYYY}-${MM}-01T00:00:00Z`.
+   - Coupling — `npx nx graph` with `cwd: repoPath`. Gracefully returns `{}` on failure.
+   - Duplication — `npx jscpd` resolved from `nx-quality/node_modules`. Intermediate output goes to `<outputDir>/jscpd-tmp/` (overwritten each iteration — sequential processing means no collision). Gracefully returns `{ repoPercentage: 0, perPackage: {} }` on failure. Each package's `duplicatePercentage` is populated from `perPackage[pkg.name] ?? 0` — the same pattern as `analyze.ts`.
+5. **Build report** — `buildReport(packageReports, repoPercentage, shortHash, branch)` where `shortHash` is `hash.slice(0, 8)` for consistency with `history.ts`. Override `report.timestamp` to `${YYYY}-${MM}-01T00:00:00Z`.
 6. **Write** — `monthly/YYYY-MM.json`. Always written even if the commit hash is identical to the previous month (produces a flat line in the chart, honestly reflecting no change).
 
 ### Deduplication behaviour
@@ -74,11 +77,30 @@ If two consecutive months resolve to the same commit hash (no commits landed bet
 
 ### Restore
 
-After the loop:
-- `git checkout <original-HEAD> --quiet`
-- `git stash pop` if a stash was created
+After the loop (runs even if iterations errored):
+- `git checkout <branch> --quiet` where `<branch>` is the branch name captured during pre-flight (before any checkout). Using the branch name avoids leaving the repo in detached HEAD state.
+- `git stash pop` only if `didStash` is true (set during pre-flight).
 
 ---
+
+## Output Layout
+
+Monthly output is written to `<outputDir>/` (default: `../.quality/monthly/`), which is a sibling of `../.quality/history/` — not nested inside it.
+
+```
+.quality/
+  latest.json
+  previous.json
+  history/          ← per-commit snapshots (history.ts)
+  monthly/          ← per-month snapshots (monthly-history.ts)
+    2025-01.json
+    2025-02.json
+    ...
+    index.json
+  jscpd-tmp/        ← existing single-run tmp (analyze.ts)
+```
+
+The `jscpd-tmp/` dir inside `monthly/` is used for intermediate jscpd output during the monthly loop and is safe to delete after the run.
 
 ## Output Format
 
