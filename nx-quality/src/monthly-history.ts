@@ -56,12 +56,6 @@ async function main() {
 
   const branch = getCurrentBranch(repoPath)
 
-  const stashOutput = execSync('git stash', { cwd: repoPath, stdio: 'pipe' }).toString().trim()
-  const didStash = !stashOutput.includes('No local changes to save')
-  if (didStash) {
-    console.log(`   ✓ Stashed local changes`)
-  }
-
   mkdirSync(outputDir, { recursive: true })
 
   const months = generateMonths(fromArg)
@@ -73,6 +67,12 @@ async function main() {
 
   console.log(`\n📅 Monthly history: ${repoPath}`)
   console.log(`   ${months[0]} → ${months[months.length - 1]} (${months.length} months)\n`)
+
+  const stashOutput = execSync('git stash', { cwd: repoPath, stdio: 'pipe' }).toString().trim()
+  const didStash = !stashOutput.includes('No local changes to save')
+  if (didStash) {
+    console.log(`   ✓ Stashed local changes`)
+  }
 
   const excludePatterns = loadExcludePatterns()
   let computed = 0
