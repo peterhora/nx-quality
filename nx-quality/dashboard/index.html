@@ -272,7 +272,6 @@
 
   <script>
     let report = null
-    let history = []
     let monthlyHistory = []
     let sortKey = 'complexityRatio'
     let sortAsc = false
@@ -345,18 +344,6 @@
       .catch(() => {
         document.getElementById('meta').textContent = 'Error: could not load latest.json — run: npx serve .quality/'
       })
-
-    // Load history
-    fetch('./history/index.json')
-      .then(r => r.json())
-      .then(async files => {
-        history = await Promise.all(
-          files.map(f => fetch(`./history/${f}`).then(r => r.json()).catch(() => null))
-        )
-        history = history.filter(Boolean)
-        renderTrend()
-      })
-      .catch(() => { /* no history */ })
 
     // Load monthly history
     fetch('./monthly/index.json')
@@ -512,47 +499,6 @@
 
     function afferentList(pkgName) {
       return `<li style="color:#718096">(detailed list requires nx graph data)</li>`
-    }
-
-    function renderTrend() {
-      const container = document.getElementById('trend-content')
-      if (history.length === 0) {
-        container.innerHTML = '<div class="notice">No history yet — run: npx tsx src/history.ts</div>'
-        return
-      }
-
-      const labels = history.map(h => h.timestamp.slice(0, 10))
-      const metrics = [
-        { key: 'complexityRatio',   infoKey: 'complexity',  label: 'Complexity Ratio',  color: '#fc8181', format: v => (v*100).toFixed(1)+'%' },
-        { key: 'unitSizeRatio',     infoKey: 'unitSize',    label: 'Unit Size Ratio',    color: '#f6ad55', format: v => (v*100).toFixed(1)+'%' },
-        { key: 'duplicatePercentage', infoKey: 'duplication', label: 'Duplication %',    color: '#68d391', format: v => v.toFixed(1)+'%' },
-        { key: 'avgInstability',    infoKey: 'instability', label: 'Avg Instability',    color: '#76e4f7', format: v => v.toFixed(2) },
-        { key: 'avgImportsPerFile', infoKey: 'imports',     label: 'Avg Imports/File',   color: '#b794f4', format: v => v.toFixed(1) },
-      ]
-
-      container.innerHTML = `<div class="chart-grid">${metrics.map(m => `
-        <div class="chart-container">
-          <h3>${m.label} <span class="info-btn" onclick="event.stopPropagation();showInfo('${m.infoKey}',this)">i</span></h3>
-          <canvas id="chart-${m.key}"></canvas>
-        </div>`).join('')}</div>`
-
-      for (const m of metrics) {
-        const data = history.map(h => h.summary[m.key] ?? 0)
-        new Chart(document.getElementById(`chart-${m.key}`), {
-          type: 'line',
-          data: {
-            labels,
-            datasets: [{ data, borderColor: m.color, backgroundColor: m.color + '20', fill: true, tension: 0.3, pointRadius: 3 }],
-          },
-          options: {
-            plugins: { legend: { display: false } },
-            scales: {
-              x: { ticks: { color: '#718096', maxTicksLimit: 8 }, grid: { color: '#1a1d27' } },
-              y: { ticks: { color: '#718096' }, grid: { color: '#2d3748' } },
-            },
-          },
-        })
-      }
     }
 
     function renderMonthly() {
