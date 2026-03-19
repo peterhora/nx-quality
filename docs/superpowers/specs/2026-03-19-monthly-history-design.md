@@ -59,17 +59,18 @@ Each iteration is wrapped in `try/catch`. On failure, log a warning and continue
 
 For each `YYYY-MM`:
 
-1. **Find commit** — `git rev-list -n 1 --before="YYYY-MM-02 00:00:00" HEAD` in the target repo. This returns the last commit that existed on or before midnight on the 1st of the month. `--before="YYYY-MM-02"` is the correct boundary for all months including the current one (e.g. in mid-March, `--before="2026-03-02"` returns the last commit on or before March 1st).
-2. **No commit found** — if the command returns empty (repo predates that month), log a warning and skip.
-3. **Checkout** — `git checkout <hash> --quiet`.
-4. **Run all five metrics:**
+1. **Skip if already computed** — if `<outputDir>/YYYY-MM.json` exists, log `skipped (cached)` and continue to the next month. No git checkout, no metrics.
+2. **Find commit** — `git rev-list -n 1 --before="YYYY-MM-02 00:00:00" HEAD` in the target repo. This returns the last commit that existed on or before midnight on the 1st of the month. `--before="YYYY-MM-02"` is the correct boundary for all months including the current one (e.g. in mid-March, `--before="2026-03-02"` returns the last commit on or before March 1st).
+3. **No commit found** — if the command returns empty (repo predates that month), log a warning and skip.
+4. **Checkout** — `git checkout <hash> --quiet`.
+5. **Run all five metrics:**
    - Complexity (ESLint AST, per-package)
    - Unit size (ESLint AST, per-package)
    - Imports (ESLint AST, per-package)
    - Coupling — `npx nx graph` with `cwd: repoPath`. Gracefully returns `{}` on failure.
    - Duplication — `npx jscpd` resolved from `nx-quality/node_modules`. Intermediate output goes to `<outputDir>/jscpd-tmp/` (overwritten each iteration — sequential processing means no collision). Gracefully returns `{ repoPercentage: 0, perPackage: {} }` on failure. Each package's `duplicatePercentage` is populated from `perPackage[pkg.name] ?? 0` — the same pattern as `analyze.ts`.
-5. **Build report** — `buildReport(packageReports, repoPercentage, shortHash, branch)` where `shortHash` is `hash.slice(0, 8)` for consistency with `history.ts`. Override `report.timestamp` to `${YYYY}-${MM}-01T00:00:00Z`.
-6. **Write** — `monthly/YYYY-MM.json`. Always written even if the commit hash is identical to the previous month (produces a flat line in the chart, honestly reflecting no change).
+6. **Build report** — `buildReport(packageReports, repoPercentage, shortHash, branch)` where `shortHash` is `hash.slice(0, 8)` for consistency with `history.ts`. Override `report.timestamp` to `${YYYY}-${MM}-01T00:00:00Z`.
+7. **Write** — `monthly/YYYY-MM.json`. Written even if the commit hash is identical to the previous month (produces a flat line in the chart, honestly reflecting no change).
 
 ### Deduplication behaviour
 
@@ -116,7 +117,7 @@ Each `YYYY-MM.json` is a `QualityReport` (identical shape to `latest.json`):
 }
 ```
 
-`monthly/index.json` is an ordered array of filenames:
+`monthly/index.json` is an ordered array of filenames, written after the loop completes. It is built from all `YYYY-MM.json` files present in the output directory (both cached and newly computed), sorted chronologically — so re-runs correctly include previously computed months:
 
 ```json
 ["2025-01.json", "2025-02.json", ..., "2026-03.json"]
