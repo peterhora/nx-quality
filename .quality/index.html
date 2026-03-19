@@ -287,6 +287,8 @@
     let report = null
     let history = []
     let monthlyHistory = []
+    let monthlySortKey = 'name'
+    let monthlySortAsc = true
     let sortKey = 'complexityRatio'
     let sortAsc = false
 
@@ -624,6 +626,109 @@
       return map
     }
 
+    function renderMonthlyPackageTable(container) {
+      // Guard: remove any previously rendered section (renderMonthly may be called on tab switch)
+      const existing = container.querySelector('.monthly-pkg-section')
+      if (existing) existing.remove()
+
+      // Read thresholds from latest snapshot; fall back to spec defaults
+      const latestSnap = monthlyHistory[monthlyHistory.length - 1]
+      const T = latestSnap?.thresholds || {}
+
+      const pkgMetrics = [
+        { key: 'complexityRatio',     label: 'Complexity',   warn: T.complexityRatio?.warn ?? 0.05,             block: T.complexityRatio?.block ?? 0.10 },
+        { key: 'unitSizeRatio',       label: 'Unit Size',    warn: T.unitSizeRatio?.warn ?? 0.05,               block: T.unitSizeRatio?.block ?? 0.10 },
+        { key: 'duplicatePercentage', label: 'Duplication',  warn: T.duplicatePercentagePackage?.warn ?? 5,     block: T.duplicatePercentagePackage?.block ?? 10 },
+        { key: 'instability',         label: 'Instability',  warn: T.instability?.warn ?? 0.80,                 block: T.instability?.block ?? 0.90 },
+        { key: 'avgImportsPerFile',   label: 'Imports/File', warn: T.avgImportsPerFile?.warn ?? 15,             block: T.avgImportsPerFile?.block ?? 20 },
+      ]
+
+      const pkgMap = buildPackageMap(monthlyHistory)
+      const names = Object.keys(pkgMap)
+
+      function latestValue(name, key) {
+        const vals = pkgMap[name][key]
+        for (let i = vals.length - 1; i >= 0; i--) {
+          if (vals[i] !== null) return vals[i]
+        }
+        return -Infinity
+      }
+
+      function sortedNames() {
+        return [...names].sort((a, b) => {
+          if (monthlySortKey === 'name') {
+            const va = a.toLowerCase(), vb = b.toLowerCase()
+            return monthlySortAsc ? va.localeCompare(vb) : vb.localeCompare(va)
+          }
+          const va = latestValue(a, monthlySortKey)
+          const vb = latestValue(b, monthlySortKey)
+          return monthlySortAsc ? va - vb : vb - va
+        })
+      }
+
+      function sortIcon(key) {
+        if (monthlySortKey !== key) return '<span class="sort-icon">⇅</span>'
+        return `<span class="sort-icon active">${monthlySortAsc ? '↑' : '↓'}</span>`
+      }
+
+      const section = document.createElement('div')
+      section.className = 'monthly-pkg-section'
+      section.innerHTML = `
+        <h3>Packages (${names.length})</h3>
+        <table class="monthly-pkg-table" style="width:100%;border-collapse:collapse;font-size:0.85rem">
+          <thead id="monthly-pkg-thead">
+            <tr>
+              <th onclick="monthlySort('name')" style="text-align:left;padding:8px 12px;background:#1a1d27;color:#718096;font-weight:500;cursor:pointer;user-select:none;white-space:nowrap">
+                Package ${sortIcon('name')}
+              </th>
+              ${pkgMetrics.map(m => `
+              <th onclick="monthlySort('${m.key}')" style="text-align:left;padding:8px 12px;background:#1a1d27;color:#718096;font-weight:500;cursor:pointer;user-select:none;white-space:nowrap">
+                ${m.label} ${sortIcon(m.key)}
+              </th>`).join('')}
+            </tr>
+          </thead>
+          <tbody id="monthly-pkg-tbody"></tbody>
+        </table>`
+      container.appendChild(section)
+
+      function refreshHeaders() {
+        const ths = section.querySelectorAll('th')
+        const keys = ['name', ...pkgMetrics.map(m => m.key)]
+        ths.forEach((th, i) => {
+          const icon = th.querySelector('.sort-icon')
+          if (!icon) return
+          const key = keys[i]
+          icon.className = 'sort-icon' + (monthlySortKey === key ? ' active' : '')
+          icon.textContent = monthlySortKey !== key ? '⇅' : (monthlySortAsc ? '↑' : '↓')
+        })
+      }
+
+      function renderTbody() {
+        const tbody = document.getElementById('monthly-pkg-tbody')
+        tbody.innerHTML = sortedNames().map(name => `
+          <tr>
+            <td>${name}</td>
+            ${pkgMetrics.map(m =>
+              `<td>${sparkline(pkgMap[name][m.key], m.warn, m.block)}</td>`
+            ).join('')}
+          </tr>`).join('')
+      }
+
+      window.monthlySort = function(key) {
+        if (monthlySortKey === key) {
+          monthlySortAsc = !monthlySortAsc
+        } else {
+          monthlySortKey = key
+          // First click on a metric: descending (worst first). Name column: ascending (A→Z).
+          monthlySortAsc = key === 'name'
+        }
+        refreshHeaders()
+        renderTbody()
+      }
+
+      renderTbody()
+    }
+
     function renderMonthly() {
       const container = document.getElementById('monthly-content')
       if (monthlyHistory.length === 0) {
@@ -663,6 +768,7 @@
           },
         })
       }
+      renderMonthlyPackageTable(container)
     }
   </script>
 </body>
