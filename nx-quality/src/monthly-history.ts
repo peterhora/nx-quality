@@ -25,7 +25,7 @@ async function main() {
   try {
     validateFrom(fromArg)
   } catch (err) {
-    console.error((err as Error).message)
+    console.error(`Error: ${(err as Error).message}`)
     process.exit(1)
   }
 
@@ -47,7 +47,6 @@ async function main() {
   }
 
   const branch = getCurrentBranch(repoPath)
-  const originalHead = execSync('git rev-parse HEAD', { cwd: repoPath, stdio: 'pipe' }).toString().trim()
 
   const stashOutput = execSync('git stash', { cwd: repoPath, stdio: 'pipe' }).toString().trim()
   const didStash = !stashOutput.includes('No local changes to save')
