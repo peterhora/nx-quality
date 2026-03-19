@@ -1,4 +1,4 @@
-import { execSync } from 'child_process'
+import { execSync, spawnSync } from 'child_process'
 
 export function getCurrentCommit(repoPath: string): string {
   try {
@@ -28,10 +28,12 @@ export interface CommitInfo {
 
 export function getCommitsSince(repoPath: string, since: string): CommitInfo[] {
   try {
-    const output = execSync(
-      `git log --format="%H|%aI|%s" --since="${since}" --merges`,
-      { cwd: repoPath, stdio: 'pipe' }
-    ).toString().trim()
+    const result = spawnSync(
+      'git',
+      ['log', '--format=%H|%aI|%s', `--since=${since}`, '--merges'],
+      { cwd: repoPath, encoding: 'utf8' }
+    )
+    const output = (result.stdout ?? '').trim()
 
     if (!output) return []
 
