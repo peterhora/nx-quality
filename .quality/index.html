@@ -568,6 +568,37 @@
       }
     }
 
+    function sparkline(values, warn, block) {
+      const W = 80, H = 24, R = 3
+      const pts = values
+        .map((v, i) => (v !== null && v !== undefined) ? { i, v } : null)
+        .filter(Boolean)
+      if (pts.length === 0) return `<svg width="${W}" height="${H}"></svg>`
+
+      const n = values.length
+      const toX = idx => n <= 1 ? W / 2 : (idx / (n - 1)) * (W - R * 2) + R
+      const allV = pts.map(p => p.v)
+      const minV = Math.min(...allV)
+      const maxV = Math.max(...allV)
+      const range = maxV - minV || 1
+      const toY = v => H - R - ((v - minV) / range) * (H - R * 2)
+
+      const xs = pts.map(p => toX(p.i))
+      const ys = pts.map(p => toY(p.v))
+      const lastX = xs[xs.length - 1]
+      const lastY = ys[ys.length - 1]
+      const lastV = pts[pts.length - 1].v
+      const dotColor = lastV >= block ? '#fc8181' : lastV >= warn ? '#f6ad55' : '#68d391'
+
+      let line = ''
+      if (pts.length > 1) {
+        const pointsStr = xs.map((x, i) => `${x.toFixed(1)},${ys[i].toFixed(1)}`).join(' ')
+        line = `<polyline points="${pointsStr}" fill="none" stroke="#4a5568" stroke-width="1.5" stroke-linejoin="round"/>`
+      }
+
+      return `<svg width="${W}" height="${H}" style="vertical-align:middle">${line}<circle cx="${lastX.toFixed(1)}" cy="${lastY.toFixed(1)}" r="${R}" fill="${dotColor}"/></svg>`
+    }
+
     function renderMonthly() {
       const container = document.getElementById('monthly-content')
       if (monthlyHistory.length === 0) {
