@@ -16,6 +16,7 @@ export async function measureComplexity(files: string[]): Promise<ComplexityResu
   const parser = await getParser()
 
   const eslint = new ESLint({
+    cwd: '/',
     overrideConfigFile: true,
     overrideConfig: [
       {

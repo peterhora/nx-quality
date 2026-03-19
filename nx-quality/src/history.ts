@@ -1,5 +1,5 @@
 import { execSync } from 'child_process'
-import { mkdirSync, writeFileSync, readFileSync } from 'fs'
+import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'fs'
 import { resolve } from 'path'
 import minimist from 'minimist'
 import { loadExcludePatterns } from './config.js'
@@ -19,38 +19,65 @@ async function main() {
       repo: resolve('../../fidoo-fx-fe'),
       since: '2025-09-01',
       output: resolve('../.quality/history'),
+      max: 50,
     },
   })
 
   const repoPath = resolve(args['repo'])
   const since = args['since']
   const outputDir = resolve(args['output'])
+  const maxCommits = Number(args['max'])
+
+  const shallowFile = resolve(repoPath, '.git/shallow')
+  if (existsSync(shallowFile)) {
+    console.error(`\nError: ${repoPath} is a shallow clone (.git/shallow exists).`)
+    console.error('History replay requires the full commit graph.')
+    console.error('Run: git fetch --unshallow')
+    console.error('Then re-run: npm run history\n')
+    process.exit(1)
+  }
 
   mkdirSync(outputDir, { recursive: true })
 
   console.log(`\n📅 History replay: ${repoPath} since ${since}`)
 
-  // Get merge commits since date
+  // Get all commits since date (works with squash-merge linear history)
   const logOutput = execSync(
-    `git log --format="%H|%aI|%s" --since="${since}" --merges --reverse`,
+    `git log --format="%H|%aI|%s" --since="${since}" --reverse`,
     { cwd: repoPath, stdio: 'pipe' }
   ).toString().trim()
 
   if (!logOutput) {
-    console.log('No merge commits found in range')
+    console.log(`No commits found since ${since}`)
     return
   }
 
-  const commits = logOutput.split('\n').map(line => {
+  const allCommits = logOutput.split('\n').map(line => {
     const [hash, date, ...subjectParts] = line.split('|')
     return { hash, shortHash: hash.slice(0, 8), date, subject: subjectParts.join('|') }
   })
 
-  console.log(`   Found ${commits.length} merge commits\n`)
+  // Cap to --max most recent commits (allCommits is oldest-first due to --reverse)
+  const commits = allCommits.length > maxCommits
+    ? allCommits.slice(allCommits.length - maxCommits)
+    : allCommits
+
+  if (allCommits.length > maxCommits) {
+    console.log(`   Found ${allCommits.length} commits — capped to ${maxCommits} most recent (use --max to change)\n`)
+  } else {
+    console.log(`   Found ${commits.length} commits\n`)
+  }
 
   const excludePatterns = loadExcludePatterns()
   const branch = getCurrentBranch(repoPath)
   const currentHead = execSync('git rev-parse HEAD', { cwd: repoPath }).toString().trim()
+
+  // Stash any local changes so git checkout doesn't abort
+  const stashOutput = execSync('git stash', { cwd: repoPath, stdio: 'pipe' }).toString().trim()
+  const didStash = !stashOutput.includes('No local changes to save')
+  if (didStash) {
+    console.log(`   Stashed local changes in ${repoPath}`)
+  }
 
   const historyIndex: string[] = []
 
@@ -110,9 +137,14 @@ async function main() {
     }
   }
 
-  // Restore HEAD
+  // Restore HEAD and unstash
   execSync(`git checkout ${currentHead} --quiet`, { cwd: repoPath, stdio: 'pipe' })
-  console.log(`\n\n   ✓ Restored HEAD`)
+  if (didStash) {
+    execSync('git stash pop', { cwd: repoPath, stdio: 'pipe' })
+    console.log(`\n\n   ✓ Restored HEAD and unstashed local changes`)
+  } else {
+    console.log(`\n\n   ✓ Restored HEAD`)
+  }
 
   // Write history index
   writeFileSync(

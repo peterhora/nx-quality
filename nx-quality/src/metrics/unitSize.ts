@@ -15,6 +15,7 @@ export async function measureUnitSize(files: string[]): Promise<UnitSizeResult> 
   const parser = await getParser()
 
   const eslint = new ESLint({
+    cwd: '/',
     overrideConfigFile: true,
     overrideConfig: [
       {

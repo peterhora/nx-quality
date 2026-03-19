@@ -121,6 +121,13 @@
     .sci-sources h3 { font-size: 0.82rem; color: #718096; margin-bottom: 8px; }
     .sci-sources a { display: block; font-size: 0.75rem; color: #63b3ed; text-decoration: none; padding: 2px 0; }
     .sci-sources a:hover { text-decoration: underline; }
+
+    /* Monthly package table */
+    .monthly-pkg-section { margin-top: 32px; }
+    .monthly-pkg-section h3 { font-size: 0.8rem; color: #718096; margin-bottom: 12px; }
+    .monthly-pkg-table td { padding: 4px 12px; }
+    .monthly-pkg-table td:first-child { font-size: 0.78rem; color: #a0aec0; white-space: nowrap; }
+    .monthly-pkg-table td svg { display: block; }
   </style>
 </head>
 <body>
@@ -130,6 +137,7 @@
   <div class="tabs">
     <div class="tab active" onclick="showView('snapshot')">Snapshot</div>
     <div class="tab" onclick="showView('trend')">Trend</div>
+    <div class="tab" onclick="showView('monthly')">Monthly</div>
     <div class="tab" onclick="showView('science')">Science</div>
   </div>
 
@@ -146,6 +154,11 @@
   <!-- Trend view -->
   <div id="view-trend" class="view">
     <div id="trend-content"><div class="notice">Loading history...</div></div>
+  </div>
+
+  <!-- Monthly view -->
+  <div id="view-monthly" class="view">
+    <div id="monthly-content"><div class="notice">Loading monthly history...</div></div>
   </div>
 
   <!-- Science view -->
@@ -273,6 +286,7 @@
   <script>
     let report = null
     let history = []
+    let monthlyHistory = []
     let sortKey = 'complexityRatio'
     let sortAsc = false
 
@@ -356,6 +370,18 @@
         renderTrend()
       })
       .catch(() => { /* no history */ })
+
+    // Load monthly history
+    fetch('./monthly/index.json')
+      .then(r => r.json())
+      .then(async files => {
+        monthlyHistory = await Promise.all(
+          files.map(f => fetch(`./monthly/${f}`).then(r => r.json()).catch(() => null))
+        )
+        monthlyHistory = monthlyHistory.filter(Boolean)
+        renderMonthly()
+      })
+      .catch(() => { /* no monthly history */ })
 
     function showView(name) {
       document.querySelectorAll('.view').forEach(v => v.classList.remove('active'))
@@ -519,7 +545,7 @@
 
       container.innerHTML = `<div class="chart-grid">${metrics.map(m => `
         <div class="chart-container">
-          <h3>${m.label} <span class="info-btn" onclick="showInfo('${m.infoKey}',this)">i</span></h3>
+          <h3>${m.label} <span class="info-btn" onclick="event.stopPropagation();showInfo('${m.infoKey}',this)">i</span></h3>
           <canvas id="chart-${m.key}"></canvas>
         </div>`).join('')}</div>`
 
@@ -535,6 +561,47 @@
             plugins: { legend: { display: false } },
             scales: {
               x: { ticks: { color: '#718096', maxTicksLimit: 8 }, grid: { color: '#1a1d27' } },
+              y: { ticks: { color: '#718096' }, grid: { color: '#2d3748' } },
+            },
+          },
+        })
+      }
+    }
+
+    function renderMonthly() {
+      const container = document.getElementById('monthly-content')
+      if (monthlyHistory.length === 0) {
+        container.innerHTML = '<div class="notice">No monthly history yet — run: npx tsx src/monthly-history.ts --from YYYYMM</div>'
+        return
+      }
+
+      const labels = monthlyHistory.map(h => h.timestamp.slice(0, 7))
+      const metrics = [
+        { key: 'complexityRatio',     infoKey: 'complexity',  label: 'Complexity Ratio',  color: '#fc8181', format: v => (v*100).toFixed(1)+'%' },
+        { key: 'unitSizeRatio',       infoKey: 'unitSize',    label: 'Unit Size Ratio',    color: '#f6ad55', format: v => (v*100).toFixed(1)+'%' },
+        { key: 'duplicatePercentage', infoKey: 'duplication', label: 'Duplication %',      color: '#68d391', format: v => v.toFixed(1)+'%' },
+        { key: 'avgInstability',      infoKey: 'instability', label: 'Avg Instability',    color: '#76e4f7', format: v => v.toFixed(2) },
+        { key: 'avgImportsPerFile',   infoKey: 'imports',     label: 'Avg Imports/File',   color: '#b794f4', format: v => v.toFixed(1) },
+      ]
+
+      container.innerHTML = `<div class="chart-grid">${metrics.map(m => `
+        <div class="chart-container">
+          <h3>${m.label} <span class="info-btn" onclick="event.stopPropagation();showInfo('${m.infoKey}',this)">i</span></h3>
+          <canvas id="monthly-chart-${m.key}"></canvas>
+        </div>`).join('')}</div>`
+
+      for (const m of metrics) {
+        const data = monthlyHistory.map(h => h.summary[m.key] ?? 0)
+        new Chart(document.getElementById(`monthly-chart-${m.key}`), {
+          type: 'line',
+          data: {
+            labels,
+            datasets: [{ data, borderColor: m.color, backgroundColor: m.color + '20', fill: true, tension: 0.3, pointRadius: 4 }],
+          },
+          options: {
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { ticks: { color: '#718096', maxTicksLimit: 12 }, grid: { color: '#1a1d27' } },
               y: { ticks: { color: '#718096' }, grid: { color: '#2d3748' } },
             },
           },

@@ -16,7 +16,7 @@ nx-quality scans every Nx package (any directory containing a `project.json`) an
 
 Each metric has a **warn** and **block** threshold (see [Thresholds](#thresholds)). The `--diff` flag compares consecutive runs and exits with code 1 if any metric newly crosses a threshold — useful in CI.
 
-The `history` command replays past merge commits to build a trend timeline, which the dashboard renders as line charts.
+The `history` command replays past commits to build a trend timeline, which the dashboard renders as line charts. It works with squash-merge PR workflows where `--merges` would find nothing.
 
 ## Directory layout
 
@@ -158,7 +158,7 @@ The dashboard has three sections:
 
 ### Build a history timeline
 
-Replay all merge commits since a given date:
+Replay commits (works with squash-merge PRs) since a given date:
 
 ```bash
 npm run history -- --repo ../../fidoo-fx-fe --since 2026-01-01
@@ -166,7 +166,21 @@ npm run history -- --repo ../../fidoo-fx-fe --since 2026-01-01
 
 This checks out each commit, runs the per-package metrics (duplication is skipped for speed), writes a snapshot JSON to `.quality/history/`, and restores `HEAD`. Then open the dashboard to see the Trend view.
 
+> **Requires a full clone.** If the monorepo is a shallow clone, the command will exit with an error. Fix it with:
+> ```bash
+> cd fidoo-fx-fe && git fetch --unshallow
+> ```
+
 > **Warning:** The history command does `git checkout` on the monorepo. If interrupted it will leave the monorepo in a detached HEAD state — run `git checkout fxdev` to recover.
+
+#### History flags
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `--repo <path>` | `../../fidoo-fx-fe` | Path to the Nx monorepo root |
+| `--since <date>` | `2025-09-01` | Replay commits from this date onward |
+| `--output <path>` | `../.quality/history` | Directory to write snapshot JSONs |
+| `--max <n>` | `50` | Cap the number of commits replayed (most recent N) |
 
 ### Monthly history
 

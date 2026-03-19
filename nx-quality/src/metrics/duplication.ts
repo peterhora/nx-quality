@@ -59,6 +59,7 @@ export async function measureDuplication(
 
   for (const clone of (report.duplicates ?? [])) {
     for (const side of [clone.duplicationA, clone.duplicationB]) {
+      if (!side) continue
       const filePath = side.sourceId
       const relPath = relative(repoPath, filePath)
       // Find which package this file belongs to (first 2-3 path segments)
