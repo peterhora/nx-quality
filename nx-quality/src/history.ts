@@ -99,7 +99,7 @@ async function main() {
       // Override timestamp with commit date
       report.timestamp = commit.date
 
-      const dateStr = commit.date.replace(/:/g, '-').replace('T', 'T').slice(0, 19)
+      const dateStr = commit.date.replace(/:/g, '-').slice(0, 19)
       const filename = `${dateStr}-${commit.shortHash}.json`
       const filePath = resolve(outputDir, filename)
 
