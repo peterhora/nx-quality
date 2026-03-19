@@ -121,6 +121,13 @@
     .sci-sources h3 { font-size: 0.82rem; color: #718096; margin-bottom: 8px; }
     .sci-sources a { display: block; font-size: 0.75rem; color: #63b3ed; text-decoration: none; padding: 2px 0; }
     .sci-sources a:hover { text-decoration: underline; }
+
+    /* Monthly package table */
+    .monthly-pkg-section { margin-top: 32px; }
+    .monthly-pkg-section h3 { font-size: 0.8rem; color: #718096; margin-bottom: 12px; }
+    .monthly-pkg-table td { padding: 4px 12px; }
+    .monthly-pkg-table td:first-child { font-size: 0.78rem; color: #a0aec0; white-space: nowrap; }
+    .monthly-pkg-table td svg { display: block; }
   </style>
 </head>
 <body>
@@ -274,6 +281,8 @@
   <script>
     let report = null
     let monthlyHistory = []
+    let monthlySortKey = 'name'
+    let monthlySortAsc = true
     let sortKey = 'complexityRatio'
     let sortAsc = false
 
@@ -538,6 +547,165 @@
       return `<li style="color:#718096">(detailed list requires nx graph data)</li>`
     }
 
+    function sparkline(values, warn, block) {
+      const W = 80, H = 24, R = 3
+      const pts = values
+        .map((v, i) => (v !== null && v !== undefined) ? { i, v } : null)
+        .filter(Boolean)
+      if (pts.length === 0) return `<svg width="${W}" height="${H}"></svg>`
+
+      const n = values.length
+      const toX = idx => n <= 1 ? W / 2 : (idx / (n - 1)) * (W - R * 2) + R
+      const allV = pts.map(p => p.v)
+      const minV = Math.min(...allV)
+      const maxV = Math.max(...allV)
+      const range = maxV - minV || 1
+      const toY = v => H - R - ((v - minV) / range) * (H - R * 2)
+
+      const xs = pts.map(p => toX(p.i))
+      const ys = pts.map(p => toY(p.v))
+      const lastX = xs[xs.length - 1]
+      const lastY = ys[ys.length - 1]
+      const lastV = pts[pts.length - 1].v
+      const dotColor = lastV >= block ? '#fc8181' : lastV >= warn ? '#f6ad55' : '#68d391'
+
+      let line = ''
+      if (pts.length > 1) {
+        const pointsStr = xs.map((x, i) => `${x.toFixed(1)},${ys[i].toFixed(1)}`).join(' ')
+        line = `<polyline points="${pointsStr}" fill="none" stroke="#4a5568" stroke-width="1.5" stroke-linejoin="round"/>`
+      }
+
+      return `<svg width="${W}" height="${H}" style="vertical-align:middle">${line}<circle cx="${lastX.toFixed(1)}" cy="${lastY.toFixed(1)}" r="${R}" fill="${dotColor}"/></svg>`
+    }
+
+    function buildPackageMap(history) {
+      const names = new Set()
+      history.forEach(snap => snap.packages.forEach(p => names.add(p.name)))
+
+      const map = {}
+      names.forEach(name => {
+        map[name] = {
+          complexityRatio:     [],
+          unitSizeRatio:       [],
+          duplicatePercentage: [],
+          instability:         [],
+          avgImportsPerFile:   [],
+        }
+        history.forEach(snap => {
+          const pkg = snap.packages.find(p => p.name === name) || null
+          map[name].complexityRatio.push(pkg ? (pkg.complexityRatio ?? null) : null)
+          map[name].unitSizeRatio.push(pkg ? (pkg.unitSizeRatio ?? null) : null)
+          map[name].duplicatePercentage.push(pkg ? (pkg.duplicatePercentage ?? null) : null)
+          map[name].instability.push(pkg ? (pkg.coupling?.instability ?? null) : null)
+          map[name].avgImportsPerFile.push(pkg ? (pkg.avgImportsPerFile ?? null) : null)
+        })
+      })
+      return map
+    }
+
+    function renderMonthlyPackageTable(container) {
+      // Guard: remove any previously rendered section (renderMonthly may be called on tab switch)
+      const existing = container.querySelector('.monthly-pkg-section')
+      if (existing) existing.remove()
+
+      // Read thresholds from latest snapshot; fall back to spec defaults
+      const latestSnap = monthlyHistory[monthlyHistory.length - 1]
+      const T = latestSnap?.thresholds || {}
+
+      const pkgMetrics = [
+        { key: 'complexityRatio',     label: 'Complexity',   warn: T.complexityRatio?.warn ?? 0.05,         block: T.complexityRatio?.block ?? 0.10 },
+        { key: 'unitSizeRatio',       label: 'Unit Size',    warn: T.unitSizeRatio?.warn ?? 0.05,           block: T.unitSizeRatio?.block ?? 0.10 },
+        { key: 'duplicatePercentage', label: 'Duplication',  warn: T.duplicatePercentagePackage?.warn ?? 5, block: T.duplicatePercentagePackage?.block ?? 10 },
+        { key: 'instability',         label: 'Instability',  warn: T.instability?.warn ?? 0.80,             block: T.instability?.block ?? 0.90 },
+        { key: 'avgImportsPerFile',   label: 'Imports/File', warn: T.avgImportsPerFile?.warn ?? 15,         block: T.avgImportsPerFile?.block ?? 20 },
+      ]
+
+      const pkgMap = buildPackageMap(monthlyHistory)
+      const names = Object.keys(pkgMap)
+
+      function latestValue(name, key) {
+        const vals = pkgMap[name][key]
+        for (let i = vals.length - 1; i >= 0; i--) {
+          if (vals[i] !== null) return vals[i]
+        }
+        return -Infinity
+      }
+
+      function sortedNames() {
+        return [...names].sort((a, b) => {
+          if (monthlySortKey === 'name') {
+            const va = a.toLowerCase(), vb = b.toLowerCase()
+            return monthlySortAsc ? va.localeCompare(vb) : vb.localeCompare(va)
+          }
+          const va = latestValue(a, monthlySortKey)
+          const vb = latestValue(b, monthlySortKey)
+          return monthlySortAsc ? va - vb : vb - va
+        })
+      }
+
+      function sortIcon(key) {
+        if (monthlySortKey !== key) return '<span class="sort-icon">⇅</span>'
+        return `<span class="sort-icon active">${monthlySortAsc ? '↑' : '↓'}</span>`
+      }
+
+      const section = document.createElement('div')
+      section.className = 'monthly-pkg-section'
+      section.innerHTML = `
+        <h3>Packages (${names.length})</h3>
+        <table class="monthly-pkg-table" style="width:100%;border-collapse:collapse;font-size:0.85rem">
+          <thead id="monthly-pkg-thead">
+            <tr>
+              <th onclick="monthlySort('name')" style="text-align:left;padding:8px 12px;background:#1a1d27;color:#718096;font-weight:500;cursor:pointer;user-select:none;white-space:nowrap">
+                Package ${sortIcon('name')}
+              </th>
+              ${pkgMetrics.map(m => `
+              <th onclick="monthlySort('${m.key}')" style="text-align:left;padding:8px 12px;background:#1a1d27;color:#718096;font-weight:500;cursor:pointer;user-select:none;white-space:nowrap">
+                ${m.label} ${sortIcon(m.key)}
+              </th>`).join('')}
+            </tr>
+          </thead>
+          <tbody id="monthly-pkg-tbody"></tbody>
+        </table>`
+      container.appendChild(section)
+
+      function refreshHeaders() {
+        const ths = section.querySelectorAll('th')
+        const keys = ['name', ...pkgMetrics.map(m => m.key)]
+        ths.forEach((th, i) => {
+          const icon = th.querySelector('.sort-icon')
+          if (!icon) return
+          const key = keys[i]
+          icon.className = 'sort-icon' + (monthlySortKey === key ? ' active' : '')
+          icon.textContent = monthlySortKey !== key ? '⇅' : (monthlySortAsc ? '↑' : '↓')
+        })
+      }
+
+      function renderTbody() {
+        const tbody = document.getElementById('monthly-pkg-tbody')
+        tbody.innerHTML = sortedNames().map(name => `
+          <tr>
+            <td>${name}</td>
+            ${pkgMetrics.map(m =>
+              `<td>${sparkline(pkgMap[name][m.key], m.warn, m.block)}</td>`
+            ).join('')}
+          </tr>`).join('')
+      }
+
+      window.monthlySort = function(key) {
+        if (monthlySortKey === key) {
+          monthlySortAsc = !monthlySortAsc
+        } else {
+          monthlySortKey = key
+          // First click on a metric: descending (worst first). Name column: ascending (A→Z).
+          monthlySortAsc = key === 'name'
+        }
+        refreshHeaders()
+        renderTbody()
+      }
+
+      renderTbody()
+    }
+
     function renderMonthly() {
       const container = document.getElementById('monthly-content')
       if (monthlyHistory.length === 0) {
@@ -577,6 +745,8 @@
           },
         })
       }
+
+      renderMonthlyPackageTable(container)
     }
   </script>
 </body>
