@@ -1,0 +1,135 @@
+# Monthly History — Design Spec
+
+**Date:** 2026-03-19
+**Status:** Approved
+
+---
+
+## Overview
+
+A new script `src/monthly-history.ts` that produces one quality snapshot per calendar month, taken from the state of the repo on the 1st of each month. Snapshots are written to `monthly/YYYY-MM.json` and indexed by `monthly/index.json`. The dashboard Trend view gains a Monthly tab reading this index.
+
+---
+
+## CLI Interface
+
+```
+npx tsx src/monthly-history.ts --from 202501 [--repo <path>] [--output <path>]
+```
+
+| Arg | Default | Description |
+|---|---|---|
+| `--from` | required | Start month in `YYYYMM` format (inclusive) |
+| `--repo` | `../../fidoo-fx-fe` | Path to target monorepo |
+| `--output` | `../.quality/monthly` | Output directory for monthly snapshots |
+
+A convenience npm script is added to `nx-quality/package.json`:
+
+```json
+"monthly": "tsx src/monthly-history.ts"
+```
+
+The script generates months from `--from` through the current calendar month (e.g. run in March 2026 → months 2025-01 through 2026-03).
+
+---
+
+## Pre-flight Checks
+
+Executed before any git operations, in this order:
+
+1. **`--from` validation** — must match `YYYYMM`, month must be 01–12. Exit 1 with a clear message if invalid.
+2. **Shallow clone check** — same as `history.ts`: detect `.git/shallow`, print instructions to run `git fetch --unshallow`, exit 1.
+3. **`node_modules` presence check** — verify `<repoPath>/node_modules` exists. If absent, print:
+   > *"Run `npm install` in `<repoPath>` first. Only needed once — `node_modules` is gitignored and persists across all git checkouts."*
+   Exit 1.
+4. **Stash local changes** — `git stash` in target repo; record whether a stash was created so it can be popped on completion.
+
+---
+
+## Monthly Snapshot Loop
+
+### Month list generation
+
+Build an ordered array of `YYYY-MM` strings from `--from` through the current month. Example: `--from 202501` in March 2026 → `["2025-01", "2025-02", ..., "2026-03"]`.
+
+### Per-month algorithm
+
+For each `YYYY-MM`:
+
+1. **Find commit** — `git rev-list -n 1 --before="YYYY-MM-02 00:00:00" HEAD` in the target repo. This returns the last commit that existed on or before midnight on the 1st of the month.
+2. **No commit found** — if the command returns empty (repo predates that month), log a warning and skip.
+3. **Checkout** — `git checkout <hash> --quiet`.
+4. **Run all five metrics:**
+   - Complexity (ESLint AST, per-package)
+   - Unit size (ESLint AST, per-package)
+   - Imports (ESLint AST, per-package)
+   - Coupling — `npx nx graph` with `cwd: repoPath`. Gracefully returns `{}` on failure (same as existing code).
+   - Duplication — `npx jscpd` resolved from `nx-quality/node_modules`. Gracefully returns `0` on failure.
+5. **Build report** — `buildReport(packageReports, repoPercentage, commitHash, branch)`. Override `report.timestamp` to `${YYYY}-${MM}-01T00:00:00Z`.
+6. **Write** — `monthly/YYYY-MM.json`. Always written even if the commit hash is identical to the previous month (produces a flat line in the chart, honestly reflecting no change).
+
+### Deduplication behaviour
+
+If two consecutive months resolve to the same commit hash (no commits landed between them), both months still get a JSON file. The chart renders a flat segment — an accurate representation that no changes occurred.
+
+### Restore
+
+After the loop:
+- `git checkout <original-HEAD> --quiet`
+- `git stash pop` if a stash was created
+
+---
+
+## Output Format
+
+Each `YYYY-MM.json` is a `QualityReport` (identical shape to `latest.json`):
+
+```jsonc
+{
+  "timestamp": "2025-01-01T00:00:00Z",
+  "commit": "<hash>",
+  "branch": "main",
+  "summary": { ... },
+  "packages": [ ... ]
+}
+```
+
+`monthly/index.json` is an ordered array of filenames:
+
+```json
+["2025-01.json", "2025-02.json", ..., "2026-03.json"]
+```
+
+---
+
+## Dashboard Integration
+
+The existing Trend view reads `history/index.json` (per-commit snapshots). The dashboard gains a **Monthly** tab that reads `monthly/index.json` when present.
+
+- X-axis labels: `YYYY-MM` strings
+- Same metrics and chart structure as the per-commit Trend view
+- No structural change to `QualityReport` — same JSON shape, different file path and directory
+
+---
+
+## npm / npx Dependency Strategy
+
+**Core insight:** `node_modules` is listed in `.gitignore` and is therefore never modified by git checkout. Running `npm install` once in the target repo at any commit is sufficient for all historical checkouts.
+
+| Tool | Resolved from | Requirement |
+|---|---|---|
+| `npx jscpd` | `nx-quality/node_modules` | Always available (local devDep) |
+| `npx nx graph` | `<repoPath>/node_modules` | Requires one-time `npm install` in target repo |
+
+Both tools fail gracefully (coupling → `{}`, duplication → `0`) so a partial failure produces a usable snapshot rather than a hard crash.
+
+---
+
+## README Update
+
+A new section in `nx-quality/README.md` documents:
+- Purpose of monthly history
+- The one-time `npm install` pre-requisite
+- CLI usage with `--from` example
+- Output file locations
+- How to view results in the dashboard
