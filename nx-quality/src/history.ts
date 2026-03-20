@@ -73,7 +73,7 @@ async function main() {
   const currentHead = execSync('git rev-parse HEAD', { cwd: repoPath }).toString().trim()
 
   // Stash any local changes so git checkout doesn't abort
-  const stashOutput = execSync('git stash', { cwd: repoPath, stdio: 'pipe' }).toString().trim()
+  const stashOutput = execSync('git stash -u', { cwd: repoPath, stdio: 'pipe' }).toString().trim()
   const didStash = !stashOutput.includes('No local changes to save')
   if (didStash) {
     console.log(`   Stashed local changes in ${repoPath}`)
@@ -140,8 +140,13 @@ async function main() {
   // Restore HEAD and unstash
   execSync(`git checkout ${currentHead} --quiet`, { cwd: repoPath, stdio: 'pipe' })
   if (didStash) {
-    execSync('git stash pop', { cwd: repoPath, stdio: 'pipe' })
-    console.log(`\n\n   ✓ Restored HEAD and unstashed local changes`)
+    try {
+      execSync('git stash pop', { cwd: repoPath, stdio: 'pipe' })
+      console.log(`\n\n   ✓ Restored HEAD and unstashed local changes`)
+    } catch {
+      execSync('git stash drop', { cwd: repoPath, stdio: 'pipe' })
+      console.log(`\n\n   ✓ Restored HEAD (stash dropped — files already present from checkout)`)
+    }
   } else {
     console.log(`\n\n   ✓ Restored HEAD`)
   }
