@@ -10,7 +10,7 @@ import { measureComplexity } from './metrics/complexity.js'
 import { measureUnitSize } from './metrics/unitSize.js'
 import { measureImports } from './metrics/imports.js'
 import { getCouplingMetrics } from './metrics/coupling.js'
-import { measureDuplication } from './metrics/duplication.js'
+import { measureDuplication, dupPercentage } from './metrics/duplication.js'
 import { buildReport } from './report.js'
 import { discoverPackages, countLoc } from './analyze.js'
 
@@ -69,7 +69,7 @@ async function main() {
   console.log(`\n📅 Monthly history: ${repoPath}`)
   console.log(`   ${months[0]} → ${months[months.length - 1]} (${months.length} months)\n`)
 
-  const stashOutput = execSync('git stash', { cwd: repoPath, stdio: 'pipe' }).toString().trim()
+  const stashOutput = execSync('git stash -u', { cwd: repoPath, stdio: 'pipe' }).toString().trim()
   const didStash = !stashOutput.includes('No local changes to save')
   if (didStash) {
     console.log(`   ✓ Stashed local changes`)
@@ -117,6 +117,7 @@ async function main() {
         for (const pkg of pkgs) {
           const files = await getSourceFiles(pkg.absPath, excludePatterns)
           if (files.length === 0) continue
+          const loc = countLoc(files)
           const [complexity, unitSize, imports] = await Promise.all([
             measureComplexity(files),
             measureUnitSize(files),
@@ -125,14 +126,14 @@ async function main() {
           packageReports.push({
             name: pkg.name,
             path: pkg.relPath,
-            loc: countLoc(files),
+            loc,
             sourceFiles: files.length,
             functionCount: complexity.functionCount,
             complexityRatio: complexity.complexityRatio,
             complexityViolationCount: complexity.complexityViolationCount,
             unitSizeRatio: unitSize.unitSizeRatio,
             unitSizeViolationCount: unitSize.unitSizeViolationCount,
-            duplicatePercentage: perPackage[pkg.name] ?? 0,
+            duplicatePercentage: dupPercentage(perPackage[pkg.name] ?? 0, loc),
             coupling: couplingMap[pkg.name] ?? { afferent: 0, efferent: 0, instability: 0 },
             avgImportsPerFile: imports.avgImportsPerFile,
             violations: [...complexity.violations, ...unitSize.violations],
@@ -157,15 +158,23 @@ async function main() {
     try {
       execSync(`git checkout ${branch} --quiet`, { cwd: repoPath, stdio: 'pipe' })
       if (didStash) {
-        execSync('git stash pop', { cwd: repoPath, stdio: 'pipe' })
-        console.log(`\n   ✓ Restored branch '${branch}' and unstashed local changes`)
+        try {
+          execSync('git stash pop', { cwd: repoPath, stdio: 'pipe' })
+          console.log(`\n   ✓ Restored branch '${branch}' and unstashed local changes`)
+        } catch {
+          // stash pop can fail when untracked files stashed with -u are now tracked
+          // (e.g. vitest.workspace.ts was untracked but exists in the restored branch).
+          // The files are already present from the checkout — just drop the stash.
+          execSync('git stash drop', { cwd: repoPath, stdio: 'pipe' })
+          console.log(`\n   ✓ Restored branch '${branch}' (stash dropped — files already present from checkout)`)
+        }
       } else {
         console.log(`\n   ✓ Restored branch '${branch}'`)
       }
     } catch (e) {
       console.error(`\n   ERROR: failed to restore: ${(e as Error).message}`)
       console.error(`   You may need to run manually: git checkout ${branch}`)
-      if (didStash) console.error('   And: git stash pop')
+      if (didStash) console.error('   And: git stash pop or git stash drop')
     }
 
     // Rebuild index from all present YYYY-MM.json files

@@ -7,7 +7,7 @@ import { measureComplexity } from './metrics/complexity.js'
 import { measureUnitSize } from './metrics/unitSize.js'
 import { measureImports } from './metrics/imports.js'
 import { getCouplingMetrics } from './metrics/coupling.js'
-import { measureDuplication } from './metrics/duplication.js'
+import { measureDuplication, dupPercentage } from './metrics/duplication.js'
 import { buildReport, writeReport } from './report.js'
 import type { PackageReport } from './types.js'
 
@@ -58,7 +58,7 @@ async function main() {
       complexityViolationCount: complexity.complexityViolationCount,
       unitSizeRatio: unitSize.unitSizeRatio,
       unitSizeViolationCount: unitSize.unitSizeViolationCount,
-      duplicatePercentage: dupPerPackage[pkg.name] ?? 0,
+      duplicatePercentage: dupPercentage(dupPerPackage[pkg.name] ?? 0, loc),
       coupling: couplingMap[pkg.name] ?? { afferent: 0, efferent: 0, instability: 0 },
       avgImportsPerFile: imports.avgImportsPerFile,
       violations: [...complexity.violations, ...unitSize.violations],

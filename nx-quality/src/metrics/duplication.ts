@@ -8,13 +8,17 @@ interface JscpdStatistics {
 }
 
 interface JscpdClone {
-  duplicationA: { sourceId: string; start: { line: number }; end: { line: number } }
-  duplicationB: { sourceId: string; start: { line: number }; end: { line: number } }
+  firstFile: { name: string; start: number; end: number }
+  secondFile: { name: string; start: number; end: number }
 }
 
 interface JscpdReport {
   statistics: { total: { percentage: number } }
   duplicates: JscpdClone[]
+}
+
+export function dupPercentage(rawLines: number, loc: number): number {
+  return loc > 0 ? rawLines / loc * 100 : 0
 }
 
 export async function measureDuplication(
@@ -54,24 +58,55 @@ export async function measureDuplication(
   }
   const repoPercentage = report.statistics?.total?.percentage ?? 0
 
-  // Attribute clone lines to packages by file path prefix
-  const perPackage: Record<string, number> = {}
+  // Collect duplicated line ranges per file, then union them to avoid double-counting
+  // when the same lines appear in multiple clone pairs.
+  const fileRanges: Map<string, Array<[number, number]>> = new Map()
 
   for (const clone of (report.duplicates ?? [])) {
-    for (const side of [clone.duplicationA, clone.duplicationB]) {
+    for (const side of [clone.firstFile, clone.secondFile]) {
       if (!side) continue
-      const filePath = side.sourceId
-      const relPath = relative(repoPath, filePath)
-      // Find which package this file belongs to (first 2-3 path segments)
+      // name is relative to process CWD (where jscpd ran) — resolve to absolute, then make relative to repoPath
+      const absPath = resolve(side.name)
+      const relPath = relative(repoPath, absPath)
       const packageKey = guessPackage(relPath)
-      if (packageKey) {
-        const lines = side.end.line - side.start.line + 1
-        perPackage[packageKey] = (perPackage[packageKey] ?? 0) + lines
+      if (packageKey && /\.(ts|tsx)$/.test(absPath)) {
+        const key = `${packageKey}::${absPath}`
+        const ranges = fileRanges.get(key) ?? []
+        ranges.push([side.start, side.end])
+        fileRanges.set(key, ranges)
       }
     }
   }
 
+  // For each file, union its ranges and sum unique duplicated lines per package
+  const perPackage: Record<string, number> = {}
+  for (const [key, ranges] of fileRanges) {
+    const packageKey = key.split('::')[0]
+    const uniqueLines = countUnionLines(ranges)
+    perPackage[packageKey] = (perPackage[packageKey] ?? 0) + uniqueLines
+  }
+
   return { repoPercentage, perPackage }
+}
+
+function countUnionLines(ranges: Array<[number, number]>): number {
+  if (ranges.length === 0) return 0
+  const sorted = [...ranges].sort((a, b) => a[0] - b[0])
+  let count = 0
+  let curStart = sorted[0][0]
+  let curEnd = sorted[0][1]
+  for (let i = 1; i < sorted.length; i++) {
+    const [s, e] = sorted[i]
+    if (s <= curEnd + 1) {
+      if (e > curEnd) curEnd = e
+    } else {
+      count += curEnd - curStart + 1
+      curStart = s
+      curEnd = e
+    }
+  }
+  count += curEnd - curStart + 1
+  return count
 }
 
 function guessPackage(relPath: string): string | null {
