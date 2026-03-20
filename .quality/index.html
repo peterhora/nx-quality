@@ -136,24 +136,19 @@
 
   <div class="tabs">
     <div class="tab active" onclick="showView('snapshot')">Snapshot</div>
-    <div class="tab" onclick="showView('trend')">Trend</div>
     <div class="tab" onclick="showView('monthly')">Monthly</div>
     <div class="tab" onclick="showView('science')">Science</div>
   </div>
 
   <!-- Snapshot view -->
   <div id="view-snapshot" class="view active">
+    <select id="month-select" style="background:#1a1d27;border:1px solid #2d3748;color:#e2e8f0;padding:6px 10px;border-radius:6px;font-size:0.85rem;margin-bottom:16px;"></select>
     <div class="summary" id="summary-cards"></div>
     <table id="pkg-table">
       <thead id="pkg-thead"></thead>
       <tbody id="pkg-tbody"></tbody>
     </table>
     <div id="drilldown" style="display:none"></div>
-  </div>
-
-  <!-- Trend view -->
-  <div id="view-trend" class="view">
-    <div id="trend-content"><div class="notice">Loading history...</div></div>
   </div>
 
   <!-- Monthly view -->
@@ -285,7 +280,6 @@
 
   <script>
     let report = null
-    let history = []
     let monthlyHistory = []
     let monthlySortKey = 'name'
     let monthlySortAsc = true
@@ -350,28 +344,40 @@
       popover.style.top = top + 'px'
     }
 
-    // Load report
-    fetch('./latest.json')
+    // Load monthly snapshot list and populate dropdown
+    fetch('./monthly/index.json')
       .then(r => r.json())
-      .then(data => {
+      .then(async files => {
+        const months = files
+          .map(f => f.replace('.json', ''))
+          .sort()
+          .reverse()
+
+        if (months.length === 0) {
+          document.getElementById('meta').textContent = ''
+          document.getElementById('view-snapshot').innerHTML =
+            '<div class="notice">No monthly data yet — run: npx tsx src/monthly-history.ts --from YYYYMM</div>'
+          return
+        }
+
+        const sel = document.getElementById('month-select')
+        months.forEach(m => {
+          const opt = document.createElement('option')
+          opt.value = m
+          opt.textContent = m
+          sel.appendChild(opt)
+        })
+        sel.value = months[0]
+
+        const data = await fetch(`./monthly/${months[0]}.json`).then(r => r.json())
         report = data
         render()
       })
       .catch(() => {
-        document.getElementById('meta').textContent = 'Error: could not load latest.json — run: npx serve .quality/'
+        document.getElementById('meta').textContent = ''
+        document.getElementById('view-snapshot').innerHTML =
+          '<div class="notice">No monthly data yet — run: npx tsx src/monthly-history.ts --from YYYYMM</div>'
       })
-
-    // Load history
-    fetch('./history/index.json')
-      .then(r => r.json())
-      .then(async files => {
-        history = await Promise.all(
-          files.map(f => fetch(`./history/${f}`).then(r => r.json()).catch(() => null))
-        )
-        history = history.filter(Boolean)
-        renderTrend()
-      })
-      .catch(() => { /* no history */ })
 
     // Load monthly history
     fetch('./monthly/index.json')
@@ -384,6 +390,18 @@
         renderMonthly()
       })
       .catch(() => { /* no monthly history */ })
+
+    document.getElementById('month-select').addEventListener('change', function () {
+      fetch(`./monthly/${this.value}.json`)
+        .then(r => r.json())
+        .then(data => {
+          report = data
+          render()
+        })
+        .catch(() => {
+          document.getElementById('meta').textContent = 'Error loading ' + this.value
+        })
+    })
 
     function showView(name) {
       document.querySelectorAll('.view').forEach(v => v.classList.remove('active'))
@@ -412,7 +430,7 @@
       const s = report.summary
       const t = report.thresholds
       document.getElementById('meta').textContent =
-        `commit ${report.commit} · ${report.branch} · ${new Date(report.timestamp).toLocaleString()} · ${s.packageCount} packages`
+        `${document.getElementById('month-select').value} · ${s.packageCount} packages`
 
       const cards = [
         { key: 'complexity', label: 'Complexity', value: pct(s.complexityRatio), c: color(s.complexityRatio, t.complexityRatio.warn, t.complexityRatio.block) },
@@ -529,47 +547,6 @@
       return `<li style="color:#718096">(detailed list requires nx graph data)</li>`
     }
 
-    function renderTrend() {
-      const container = document.getElementById('trend-content')
-      if (history.length === 0) {
-        container.innerHTML = '<div class="notice">No history yet — run: npx tsx src/history.ts</div>'
-        return
-      }
-
-      const labels = history.map(h => h.timestamp.slice(0, 10))
-      const metrics = [
-        { key: 'complexityRatio',   infoKey: 'complexity',  label: 'Complexity Ratio',  color: '#fc8181', format: v => (v*100).toFixed(1)+'%' },
-        { key: 'unitSizeRatio',     infoKey: 'unitSize',    label: 'Unit Size Ratio',    color: '#f6ad55', format: v => (v*100).toFixed(1)+'%' },
-        { key: 'duplicatePercentage', infoKey: 'duplication', label: 'Duplication %',    color: '#68d391', format: v => v.toFixed(1)+'%' },
-        { key: 'avgInstability',    infoKey: 'instability', label: 'Avg Instability',    color: '#76e4f7', format: v => v.toFixed(2) },
-        { key: 'avgImportsPerFile', infoKey: 'imports',     label: 'Avg Imports/File',   color: '#b794f4', format: v => v.toFixed(1) },
-      ]
-
-      container.innerHTML = `<div class="chart-grid">${metrics.map(m => `
-        <div class="chart-container">
-          <h3>${m.label} <span class="info-btn" onclick="event.stopPropagation();showInfo('${m.infoKey}',this)">i</span></h3>
-          <canvas id="chart-${m.key}"></canvas>
-        </div>`).join('')}</div>`
-
-      for (const m of metrics) {
-        const data = history.map(h => h.summary[m.key] ?? 0)
-        new Chart(document.getElementById(`chart-${m.key}`), {
-          type: 'line',
-          data: {
-            labels,
-            datasets: [{ data, borderColor: m.color, backgroundColor: m.color + '20', fill: true, tension: 0.3, pointRadius: 3 }],
-          },
-          options: {
-            plugins: { legend: { display: false } },
-            scales: {
-              x: { ticks: { color: '#718096', maxTicksLimit: 8 }, grid: { color: '#1a1d27' } },
-              y: { ticks: { color: '#718096' }, grid: { color: '#2d3748' } },
-            },
-          },
-        })
-      }
-    }
-
     function sparkline(values, warn, block) {
       const W = 80, H = 24, R = 3
       const pts = values
@@ -636,11 +613,11 @@
       const T = latestSnap?.thresholds || {}
 
       const pkgMetrics = [
-        { key: 'complexityRatio',     label: 'Complexity',   warn: T.complexityRatio?.warn ?? 0.05,             block: T.complexityRatio?.block ?? 0.10 },
-        { key: 'unitSizeRatio',       label: 'Unit Size',    warn: T.unitSizeRatio?.warn ?? 0.05,               block: T.unitSizeRatio?.block ?? 0.10 },
-        { key: 'duplicatePercentage', label: 'Duplication',  warn: T.duplicatePercentagePackage?.warn ?? 5,     block: T.duplicatePercentagePackage?.block ?? 10 },
-        { key: 'instability',         label: 'Instability',  warn: T.instability?.warn ?? 0.80,                 block: T.instability?.block ?? 0.90 },
-        { key: 'avgImportsPerFile',   label: 'Imports/File', warn: T.avgImportsPerFile?.warn ?? 15,             block: T.avgImportsPerFile?.block ?? 20 },
+        { key: 'complexityRatio',     label: 'Complexity',   warn: T.complexityRatio?.warn ?? 0.05,         block: T.complexityRatio?.block ?? 0.10 },
+        { key: 'unitSizeRatio',       label: 'Unit Size',    warn: T.unitSizeRatio?.warn ?? 0.05,           block: T.unitSizeRatio?.block ?? 0.10 },
+        { key: 'duplicatePercentage', label: 'Duplication',  warn: T.duplicatePercentagePackage?.warn ?? 5, block: T.duplicatePercentagePackage?.block ?? 10 },
+        { key: 'instability',         label: 'Instability',  warn: T.instability?.warn ?? 0.80,             block: T.instability?.block ?? 0.90 },
+        { key: 'avgImportsPerFile',   label: 'Imports/File', warn: T.avgImportsPerFile?.warn ?? 15,         block: T.avgImportsPerFile?.block ?? 20 },
       ]
 
       const pkgMap = buildPackageMap(monthlyHistory)
@@ -743,11 +720,12 @@
         { key: 'duplicatePercentage', infoKey: 'duplication', label: 'Duplication %',      color: '#68d391', format: v => v.toFixed(1)+'%' },
         { key: 'avgInstability',      infoKey: 'instability', label: 'Avg Instability',    color: '#76e4f7', format: v => v.toFixed(2) },
         { key: 'avgImportsPerFile',   infoKey: 'imports',     label: 'Avg Imports/File',   color: '#b794f4', format: v => v.toFixed(1) },
+        { key: 'totalLoc',            infoKey: null,          label: 'Total LOC',          color: '#faf089', format: v => Math.round(v).toLocaleString() },
       ]
 
       container.innerHTML = `<div class="chart-grid">${metrics.map(m => `
         <div class="chart-container">
-          <h3>${m.label} <span class="info-btn" onclick="event.stopPropagation();showInfo('${m.infoKey}',this)">i</span></h3>
+          <h3>${m.label}${m.infoKey ? ` <span class="info-btn" onclick="event.stopPropagation();showInfo('${m.infoKey}',this)">i</span>` : ''}</h3>
           <canvas id="monthly-chart-${m.key}"></canvas>
         </div>`).join('')}</div>`
 
@@ -768,6 +746,7 @@
           },
         })
       }
+
       renderMonthlyPackageTable(container)
     }
   </script>

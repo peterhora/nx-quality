@@ -720,11 +720,12 @@
         { key: 'duplicatePercentage', infoKey: 'duplication', label: 'Duplication %',      color: '#68d391', format: v => v.toFixed(1)+'%' },
         { key: 'avgInstability',      infoKey: 'instability', label: 'Avg Instability',    color: '#76e4f7', format: v => v.toFixed(2) },
         { key: 'avgImportsPerFile',   infoKey: 'imports',     label: 'Avg Imports/File',   color: '#b794f4', format: v => v.toFixed(1) },
+        { key: 'totalLoc',            infoKey: null,          label: 'Total LOC',          color: '#faf089', format: v => Math.round(v).toLocaleString() },
       ]
 
       container.innerHTML = `<div class="chart-grid">${metrics.map(m => `
         <div class="chart-container">
-          <h3>${m.label} <span class="info-btn" onclick="event.stopPropagation();showInfo('${m.infoKey}',this)">i</span></h3>
+          <h3>${m.label}${m.infoKey ? ` <span class="info-btn" onclick="event.stopPropagation();showInfo('${m.infoKey}',this)">i</span>` : ''}</h3>
           <canvas id="monthly-chart-${m.key}"></canvas>
         </div>`).join('')}</div>`
 
