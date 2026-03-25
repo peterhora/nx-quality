@@ -55,6 +55,14 @@ async function main() {
   }
 
   const branch = getCurrentBranch(repoPath)
+
+  if (branch === 'HEAD') {
+    console.error(`Error: ${repoPath} is in detached HEAD state.`)
+    console.error(`Run: git checkout <branch> (e.g. git checkout fxdev)`)
+    console.error(`in ${repoPath} before running this script.`)
+    process.exit(1)
+  }
+
   const branchTipSha = execSync('git rev-parse HEAD', { cwd: repoPath, stdio: 'pipe' }).toString().trim()
 
   mkdirSync(outputDir, { recursive: true })
@@ -112,12 +120,15 @@ async function main() {
         const couplingMap = await getCouplingMetrics(repoPath, outputDir)
         const { repoPercentage, perPackage } = await measureDuplication(repoPath, outputDir, excludePatterns)
         const pkgs = discoverPackages(repoPath)
+        const locExcludePatterns = excludePatterns.filter(p => !p.includes('generated'))
         const packageReports = []
 
         for (const pkg of pkgs) {
           const files = await getSourceFiles(pkg.absPath, excludePatterns)
           if (files.length === 0) continue
-          const loc = countLoc(files)
+          const locFiles = await getSourceFiles(pkg.absPath, locExcludePatterns)
+          const loc = countLoc(locFiles)
+          const analysisLoc = countLoc(files)
           const [complexity, unitSize, imports] = await Promise.all([
             measureComplexity(files),
             measureUnitSize(files),
@@ -133,7 +144,7 @@ async function main() {
             complexityViolationCount: complexity.complexityViolationCount,
             unitSizeRatio: unitSize.unitSizeRatio,
             unitSizeViolationCount: unitSize.unitSizeViolationCount,
-            duplicatePercentage: dupPercentage(perPackage[pkg.name] ?? 0, loc),
+            duplicatePercentage: dupPercentage(perPackage[pkg.name] ?? 0, analysisLoc),
             coupling: couplingMap[pkg.name] ?? { afferent: 0, efferent: 0, instability: 0 },
             avgImportsPerFile: imports.avgImportsPerFile,
             violations: [...complexity.violations, ...unitSize.violations],

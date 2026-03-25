@@ -96,11 +96,13 @@ async function main() {
       mkdirSync(tmpOutputDir, { recursive: true })
 
       const couplingMap = await getCouplingMetrics(repoPath, tmpOutputDir)
+      const locExcludePatterns = excludePatterns.filter(p => !p.includes('generated'))
       const packageReports = []
 
       for (const pkg of pkgs) {
         const files = await getSourceFiles(pkg.absPath, excludePatterns)
         if (files.length === 0) continue
+        const locFiles = await getSourceFiles(pkg.absPath, locExcludePatterns)
         const [complexity, unitSize, imports] = await Promise.all([
           measureComplexity(files),
           measureUnitSize(files),
@@ -108,7 +110,7 @@ async function main() {
         ])
         packageReports.push({
           name: pkg.name, path: pkg.relPath,
-          loc: countLoc(files),
+          loc: countLoc(locFiles),
           sourceFiles: files.length,
           functionCount: complexity.functionCount,
           complexityRatio: complexity.complexityRatio,

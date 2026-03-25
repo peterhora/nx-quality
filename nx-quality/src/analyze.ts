@@ -36,9 +36,14 @@ async function main() {
   const packageReports: PackageReport[] = []
   let done = 0
 
+  // Exclude patterns without **/generated/** — for LOC we count all source code
+  const locExcludePatterns = excludePatterns.filter(p => !p.includes('generated'))
+
   for (const pkg of packages) {
     const files = await getSourceFiles(pkg.absPath, excludePatterns)
-    const loc = countLoc(files)
+    const locFiles = await getSourceFiles(pkg.absPath, locExcludePatterns)
+    const loc = countLoc(locFiles)
+    const analysisLoc = countLoc(files)
 
     process.stdout.write(`   [3-5/5] ${pkg.name} (${files.length} files)...\r`)
 
@@ -58,7 +63,7 @@ async function main() {
       complexityViolationCount: complexity.complexityViolationCount,
       unitSizeRatio: unitSize.unitSizeRatio,
       unitSizeViolationCount: unitSize.unitSizeViolationCount,
-      duplicatePercentage: dupPercentage(dupPerPackage[pkg.name] ?? 0, loc),
+      duplicatePercentage: dupPercentage(dupPerPackage[pkg.name] ?? 0, analysisLoc),
       coupling: couplingMap[pkg.name] ?? { afferent: 0, efferent: 0, instability: 0 },
       avgImportsPerFile: imports.avgImportsPerFile,
       violations: [...complexity.violations, ...unitSize.violations],
